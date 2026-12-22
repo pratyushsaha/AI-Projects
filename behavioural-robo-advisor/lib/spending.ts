@@ -3,12 +3,16 @@ import type { Household } from "./household";
 import { random } from "./random";
 import type { Month } from "./simulate";
 
-/** 'flexible' marks spending that could be cut in a hard month. Shares are assumptions. */
+/**
+ * 'flexible' marks spending that could be cut in a hard month. Shares come from the government's 2023-24 consumption survey
+ * for towns and cities, grouped by us: packaged food and drinks count as eating out, and phone bills as part of rent and bills.
+ */
 export const CATEGORIES = [
-  { id: "home", name: "Rent and bills", share: 0.4, swing: 0.04, flexible: false },
-  { id: "food", name: "Groceries", share: 0.2, swing: 0.12, flexible: false },
-  { id: "travel", name: "Transport", share: 0.1, swing: 0.2, flexible: false },
-  { id: "fun", name: "Eating out and fun", share: 0.17, swing: 0.45, flexible: true },
+  { id: "home", name: "Rent and bills", share: 0.19, swing: 0.04, flexible: false },
+  { id: "food", name: "Groceries", share: 0.29, swing: 0.12, flexible: false },
+  { id: "travel", name: "Transport", share: 0.09, swing: 0.2, flexible: false },
+  { id: "care", name: "Health and school", share: 0.12, swing: 0.3, flexible: false },
+  { id: "fun", name: "Eating out and fun", share: 0.18, swing: 0.45, flexible: true },
   { id: "shopping", name: "Shopping", share: 0.13, swing: 0.6, flexible: true },
 ] as const;
 export type CategoryId = (typeof CATEGORIES)[number]["id"];

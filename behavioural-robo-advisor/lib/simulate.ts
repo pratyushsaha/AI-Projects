@@ -1,11 +1,13 @@
 /** Ten years of a made-up household's money, one month at a time. */
 import { type Goal, type Household, LOAN_RATE } from "./household";
+import { CORRELATION, RETURN, SPREAD } from "./portfolio";
 import { normal, random } from "./random";
 import type { Decisions, EventId, Mix } from "./types";
 
 export const MONTHS = 120;
-/** Assumptions, not forecasts. */
-export const YEARLY = { equity: 0.11, debt: 0.065, gold: 0.07, cash: 0.035 } as const;
+/** Yearly interest on a savings account and on a new personal loan. Assumptions. */
+const CASH = 0.035;
+const NEW_LOAN = 0.18;
 export const DRIFT_LIMIT = 5;
 const ASSETS = ["equity", "debt", "gold"] as const;
 
@@ -31,22 +33,32 @@ export type Strategy = {
   /** Share of each bonus used to pay the loan early. */
   bonusToLoan: number;
 };
-export type Month = { month: number; income: number; spending: number; cash: number; short: number; long: number; equityShare: number; debts: number; worth: number; notes: string[] };
+/** `income - spending - loans = left` holds in every month. `added` is what went into each pot, or came out if it is negative. */
+export type Month = { month: number; income: number; spending: number; loans: number; left: number; added: { short: number; long: number }; cash: number; short: number; long: number; equityShare: number; debts: number; worth: number; notes: string[] };
 export type Life = { months: Month[]; waitingFor: EventId | null; equityFall: number; shortPaid: number | null; worth: number; longPot: number; sales: number; topUps: number };
 
 type Pot = Record<(typeof ASSETS)[number], number>;
 const total = (pot: Pot) => pot.equity + pot.debt + pot.gold;
 
-/** Monthly returns. The crash and the boom always come; the speed of the recovery and the later correction depend on the seed. */
+/** Turns three separate random numbers into three that move together the way equity, debt and gold have (a Cholesky factor). */
+const L21 = CORRELATION.equity.debt;
+const L22 = Math.sqrt(1 - L21 ** 2);
+const L31 = CORRELATION.equity.gold;
+const L32 = (CORRELATION.debt.gold - L31 * L21) / L22;
+const L33 = Math.sqrt(1 - L31 ** 2 - L32 ** 2);
+const monthly = (asset: keyof typeof RETURN, z: number) => RETURN[asset] / 12 + (SPREAD[asset] / Math.sqrt(12)) * z;
+
+/** Monthly returns, using the same averages and spreads as the fund mix. The crash and the boom always come; the speed of the recovery and the later correction depend on the seed. */
 export function market(seed: number) {
   const next = random(seed, "market");
   const quickRecovery = next() < 0.6;
   const correction = next() < 0.6;
   const tipWins = next() < 0.25;
   const months = Array.from({ length: MONTHS }, (_, m) => {
-    let equity = YEARLY.equity / 12 + normal(next) * 0.035;
-    const debt = YEARLY.debt / 12 + normal(next) * 0.005;
-    let gold = YEARLY.gold / 12 + normal(next) * 0.03;
+    const [a, b, c] = [normal(next), normal(next), normal(next)];
+    let equity = monthly("equity", a);
+    const debt = monthly("debt", L21 * a + L22 * b);
+    let gold = monthly("gold", L31 * a + L32 * b + L33 * c);
     if (m >= 32 && m < 35) {
       equity = [-0.12, -0.14, -0.1][m - 32];
       gold = 0.02;
@@ -62,6 +74,7 @@ export function market(seed: number) {
 export function simulate(household: Household, goals: { short: Goal; long: Goal }, strategy: Strategy, decisions: Decisions, seed: number): Life {
   const returns = market(seed);
   const wobble = random(seed, "spending");
+  const swings = random(seed, "income");
   const long: Pot = { equity: 0, debt: 0, gold: 0 };
   const short: Pot = { equity: 0, debt: 0, gold: 0 };
   let cash = household.savings;
@@ -83,12 +96,14 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
   const months: Month[] = [];
   const done = (waitingFor: EventId | null): Life => ({ months, waitingFor, equityFall: 1 - level / peak, shortPaid, worth: months.at(-1)?.worth ?? household.savings - household.loan, longPot: total(long), sales, topUps });
 
+  let added = { short: 0, long: 0 };
   const buy = (pot: Pot, mix: Mix, amount: number) => {
     // New money goes to whatever is furthest behind, so selling is rarely needed.
     const after = total(pot) + amount;
     const behind = ASSETS.map((a) => Math.max(0, (after * mix[a]) / 100 - pot[a]));
     const sum = behind.reduce((x, y) => x + y, 0);
     ASSETS.forEach((a, i) => (pot[a] += sum > 0 ? (amount * behind[i]) / sum : (amount * mix[a]) / 100));
+    added[pot === short ? "short" : "long"] += amount;
     topUps++;
   };
   const sell = (amount: number) => {
@@ -98,6 +113,7 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
       const take = Math.min(left, size);
       if (take <= 0) continue;
       for (const a of ASSETS) pot[a] *= 1 - take / size;
+      added[pot === short ? "short" : "long"] -= take;
       left -= take;
     }
     return amount - left;
@@ -105,8 +121,17 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
 
   for (let m = 0; m < MONTHS; m++) {
     const notes: string[] = [];
+    added = { short: 0, long: 0 };
+    if (m === 0 && strategy.emergencyMonths > 0) {
+      // Savings beyond the emergency fund go to work straight away.
+      const extra = Math.max(0, cash - strategy.emergencyMonths * (household.expenses + household.emi));
+      const toShort = Math.min(extra, goals.short.target);
+      if (toShort > 0) buy(short, strategy.short, toShort);
+      if (extra > toShort) buy(long, strategy.long, extra - toShort);
+      cash -= extra;
+    }
     const year = Math.floor(m / 12);
-    const salary = household.salary * 1.06 ** year;
+    const salary = household.income * 1.06 ** year * (1 + household.swing * (2 * swings() - 1));
     const usual = household.expenses * 1.05 ** year;
     const event = EVENTS.find((e) => e.month === m)?.id;
     if (event && !decisions[event]) return done(event);
@@ -114,6 +139,9 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
     let income = salary;
     let spending = usual * (0.93 + wobble() * 0.14) * (m % 12 === 6 ? 1.25 : 1);
     if (m % 12 === 6) notes.push("Festival month");
+    /** Loan payments this month, and money already promised to savings. */
+    let loans = 0;
+    let reserved = 0;
     let invest = 0;
 
     const bonusSize = wobble();
@@ -126,15 +154,13 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
       if (use === "prepay") {
         const paid = Math.min(loan, bonus);
         loan -= paid;
-        cash += bonus - paid;
-        income -= bonus;
-      } else if (use === "save") {
-        cash += bonus;
-        income -= bonus;
-      } else if (use === "invest" && strategy.bonusToLoan > 0) {
+        loans += paid;
+        reserved += bonus - paid;
+      } else if (use === "save") reserved += bonus;
+      else if (use === "invest" && strategy.bonusToLoan > 0) {
         const paid = Math.min(loan, bonus * strategy.bonusToLoan);
         loan -= paid;
-        income -= paid;
+        loans += paid;
       }
     }
     if (event === "tip" && decisions.tip !== "ignore") {
@@ -155,6 +181,7 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
         const spare = Math.max(0, cash - usual) / 2;
         cash -= spare;
         long.equity += spare;
+        added.long += spare;
       }
     }
     if (event === "medical") {
@@ -167,7 +194,7 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
     if (m === 70 || m === 71) {
       income -= salary;
       salaryOwed += salary;
-      notes.push("Salary is late");
+      notes.push("Pay is late");
       const gap = spending + Math.min(household.emi, loan);
       if (decisions.delay === "card") {
         newDebt += gap;
@@ -175,13 +202,13 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
       } else if (decisions.delay === "sell") cash += sell(gap);
     }
     if (m === 72) {
-      cash += salaryOwed;
-      if (decisions.delay === "card") {
-        // Card interest at 3.5% a month until the late salary arrives.
-        const repay = Math.min(newDebt, cash);
-        cash -= repay;
-        newDebt -= repay;
-      }
+      // Card interest runs at 3.5% a month until the late pay arrives.
+      const repay = decisions.delay === "card" ? Math.min(newDebt, salaryOwed) : 0;
+      newDebt -= repay;
+      loans += repay;
+      income += salaryOwed;
+      reserved += salaryOwed - repay;
+      notes.push("The late pay arrived");
       salaryOwed = 0;
     }
     if (event === "boom") {
@@ -194,27 +221,37 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
       loan *= 1 + LOAN_RATE / 12;
       const paid = Math.min(household.emi, loan);
       loan -= paid;
-      income -= paid;
+      loans += paid;
       if (loan < 1) {
         loan = 0;
         notes.push("Loan cleared");
       }
     }
     if (newDebt > 0) {
-      newDebt *= 1 + (decisions.delay === "card" && m >= 70 && m <= 72 ? 0.035 : 0.16 / 12);
+      newDebt *= 1 + (decisions.delay === "card" && m >= 70 && m <= 72 ? 0.035 : NEW_LOAN / 12);
       const paid = Math.min(newDebt, usual / 8);
       newDebt -= paid;
-      income -= paid;
+      loans += paid;
     }
 
     // Money left over is saved first, then invested.
-    const left = income - spending;
-    if (left < 0) cash += left;
+    const left = income - spending - loans;
+    const free = left - reserved;
+    cash += reserved;
+    const oneMonth = usual + (loan > 0 ? household.emi : 0);
+    if (free < 0) cash += free;
     else {
-      const need = Math.max(0, strategy.emergencyMonths * (usual + (loan > 0 ? household.emi : 0)) - cash);
-      const kept = Math.min(left, need);
-      cash += kept;
-      invest = left - kept;
+      const need = Math.max(0, strategy.emergencyMonths * oneMonth - cash);
+      if (need > 0 && cash > oneMonth && shortPaid === null) {
+        // With one month saved, half goes on building the emergency fund and half to the goal that is due soon.
+        const toShort = Math.min(free / 2, Math.max(0, goals.short.target - total(short)));
+        if (toShort > 0) buy(short, strategy.short, toShort);
+        cash += free - toShort;
+      } else {
+        const kept = Math.min(free, need);
+        cash += kept;
+        invest = free - kept;
+      }
       if (m < pausedUntil) {
         cash += invest;
         waiting += invest;
@@ -256,7 +293,7 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
     // Markets move.
     const r = returns.months[m];
     for (const pot of [long, short]) for (const a of ASSETS) pot[a] *= 1 + r[a];
-    cash *= 1 + YEARLY.cash / 12;
+    cash *= 1 + CASH / 12;
     level *= 1 + r.equity;
     peak = Math.max(peak, level);
 
@@ -270,7 +307,7 @@ export function simulate(household: Household, goals: { short: Goal; long: Goal 
     }
     const debts = loan + newDebt;
     months.push({
-      month: m, income, spending, cash, short: shortPaid ?? total(short), long: total(long),
+      month: m, income, spending, loans, left, added, cash, short: shortPaid ?? total(short), long: total(long),
       equityShare: total(long) > 0 ? (long.equity / total(long)) * 100 : 0,
       debts, worth: cash + total(short) + total(long) + tip + salaryOwed + (shortPaid ?? 0) - debts, notes,
     });

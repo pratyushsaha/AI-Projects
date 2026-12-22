@@ -2,18 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { rupees } from "../../lib/money";
-import { assess, level, monthlyNeeded, PUSH_BACKS, type PushBack, pushBack, replay } from "../../lib/profile";
+import { assess, level, goalChances, monthlyNeeded, oddsText, PUSH_BACKS, type PushBack, pushBack, questionnaireOnly, replay } from "../../lib/profile";
 import { REASONS } from "../../lib/questions";
 import type { StepInput } from "../../lib/steps";
 import type { Mix, Player, Trace } from "../../lib/types";
 import { EVENT_NAME } from "../board";
 import type { Advice } from "../use-advisor";
 import { SpendingProfile } from "./spending";
+import Frontier from "./frontier";
 import WorthChart from "./worth-chart";
 
 const PUSH_LIMIT = 2;
 
-export default function Result({ player, ask, log, onReason, onAgain }: { player: Player; ask: (input: StepInput) => Promise<Advice>; log: (part: string, entry: Trace) => void; onReason: (i: number) => void; onAgain: () => void }) {
+export default function Result({ player, ask, log, onReason, onChange, onAgain }: { player: Player; ask: (input: StepInput) => Promise<Advice>; log: (part: string, entry: Trace) => void; onReason: (i: number) => void; onChange: () => void; onAgain: () => void }) {
   const a = useMemo(() => assess(player), [player]);
   const lives = useMemo(() => replay(player), [player]);
   const waiting = a.mismatch && player.reason === null;
@@ -52,6 +53,7 @@ export default function Result({ player, ask, log, onReason, onAgain }: { player
     ? "Your words match your choices"
     : a.did.score < a.said ? "You sounded braver than you played" : "You played braver than you sounded";
   const mix = pushes.at(-1)?.mix ?? a.mix;
+  const odds = useMemo(() => goalChances(player, lives.plan, mix), [player, lives, mix]);
   const invested = a.goals.long;
   const needed = Math.round(monthlyNeeded(invested.target, invested.months, mix) / 100) * 100;
   const pushing = pushes.some((p) => !p.advice);
@@ -61,9 +63,9 @@ export default function Result({ player, ask, log, onReason, onAgain }: { player
       <p className="step">Your result</p>
       <h1 tabIndex={-1}>{headline}</h1>
       <div className="three">
-        <Score name="What you said" score={a.said} text={`${cap(level(a.said))} risk, from your goal answers`} />
+        <Score name="What you said" score={a.said} text={`${cap(level(a.said))} risk, from the cricket question and three like it`} />
         <Score name="What you did" score={a.did.score} rough text={`${cap(level(a.did.score))} risk, from three experiments and six decisions. The pale band is a reminder that short games are rough.`} />
-        <Score name="What this household can afford" score={a.afford.score} text={`${cap(level(a.afford.score))}: ${a.afford.months.toFixed(1)} months of spending saved, and EMIs take ${Math.round(a.afford.emiShare * 100)}% of salary`} />
+        <Score name="What this household can afford" score={a.afford.score} text={`${cap(level(a.afford.score))}: ${a.afford.months.toFixed(1)} months of spending saved, and EMIs take ${Math.round(a.afford.emiShare * 100)}% of income`} />
       </div>
       <p className="patience">You also scored {a.did.patience} out of 100 for patience. It does not change the plan, because a mix should not depend on one short test.</p>
 
@@ -82,12 +84,27 @@ export default function Result({ player, ask, log, onReason, onAgain }: { player
             <h2>The plan for this household</h2>
             <div aria-live="polite">{advice ? <Says advice={advice} /> : <p className="note">Writing the explanation</p>}</div>
             <ol className="todo">
-              {a.emergencyGap > 0 && <li><b>Build the emergency fund first.</b> Save {rupees(a.emergencyGap)} more, to reach {a.emergencyMonths} months of spending. That takes about {Math.max(1, Math.ceil(a.emergencyGap / a.afford.spare))} months of what is left over.</li>}
-              {a.strategy.bonusToLoan > 0 && <li><b>Bring the loan down.</b> Half of each bonus goes to it until it is cleared.</li>}
+              {a.emergencyGap > 0 && <li><b>Build the emergency fund first.</b> Save {rupees(a.emergencyGap)} more, to reach {a.emergencyMonths} months of spending. Today {rupees(a.afford.spare)} is left over each month, and bonuses and pay rises will speed it up.</li>}
+              {a.extraSavings > 0 && <li><b>Put spare savings to work.</b> {rupees(a.extraSavings)} is more than the emergency fund needs, so it can go to the goals now.</li>}
+              {a.strategy.bonusToLoan > 0 && <li><b>Bring the loan down.</b> It costs more than any mix is expected to earn, so half of each bonus goes to it.</li>}
               <li><b>Keep the {a.goals.short.name.toLowerCase()} money out of equity.</b> It needs about {rupees(Math.round(a.goals.short.target / a.goals.short.months / 100) * 100)} a month in debt funds and savings.</li>
-              <li><b>Invest the rest for the long-term goal, {invested.name.toLowerCase()}.</b> The target needs about {rupees(needed)} a month at the assumed returns.{needed > a.afford.spare && ` This household has ${rupees(a.afford.spare)} left over today, so the goal depends on pay rises, or needs more time or a smaller target.`}</li>
+              <li><b>Invest the rest for the long-term goal, {invested.name.toLowerCase()}.</b> The target needs about {rupees(needed)} a month at the assumed returns.{needed > a.afford.spare && odds.long.chance < 60 && ` This household has ${rupees(a.afford.spare)} left over today, so the goal depends on pay rises, or needs more time or a smaller target.`}</li>
             </ol>
+            <h3>Chance of reaching each goal</h3>
+            <div className="odds">
+              {([[a.goals.short, odds.short], [a.goals.long, odds.long]] as const).map(([goal, o]) => (
+                <div key={goal.name}>
+                  <strong>{cap(oddsText(o.chance))}</strong>
+                  <p><b>{goal.name}</b>, {rupees(goal.target)} in {goal.months / 12} years</p>
+                  <p className="note">{o.chance < 60 ? `A budget of about ${rupees(Math.floor(o.likelyToday / 1000) * 1000)} in today's prices is safer. The plan reaches that in 3 of 4 tries.` : `In 3 of 4 tries, the plan reaches at least ${rupees(Math.floor(o.likely / 1000) * 1000)}.`}</p>
+                </div>
+              ))}
+            </div>
+            <p className="note">Each chance comes from trying the same monthly savings in 1,000 random markets. It includes the medical bill and the late pay from the game, but not a crash as bad as the one you played.</p>
             <MixBar mix={mix} />
+            <h3>Why this mix</h3>
+            <p>The curve shows the best expected return for each level of ups and downs. This is modern portfolio theory: mixing things that rise and fall at different times gives a smoother ride than any one alone. Your risk level decides how far along the curve you go.</p>
+            <Frontier key={mix.equity} mix={mix} said={questionnaireOnly(player).long} />
             <p className="note">New money goes to whichever part has fallen behind. If the mix still drifts more than 5 points, sell a little to bring it back.</p>
           </div>
 
@@ -128,7 +145,7 @@ export default function Result({ player, ask, log, onReason, onAgain }: { player
             <p>Possibly. Many people have little structured data, such as a credit history or salary slips, so a lender knows little about them. Steady spending and calm choices could add useful signals.</p>
             <p>They need testing first. A lender would have to ask for consent, compare the signals with real repayments in a trial, and check that no group is treated unfairly. Until then, a safe use is to help people understand their own habits. Nothing here is used to judge credit.</p>
           </div>
-          <button className="primary" onClick={onAgain}>Play again with a new household</button>
+          <div className="nav"><button className="primary" onClick={onChange}>Go back and change my answers</button><button onClick={onAgain}>Start again</button></div>
         </>
       )}
     </section>

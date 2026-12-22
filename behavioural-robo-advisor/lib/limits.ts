@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 export const PLAYS_PER_DAY = 20;
-/** Three questions, one mismatch question, one explanation and two push-backs. */
+/** Two questions, one mismatch question, one explanation and two push-backs, with one to spare. */
 export const CALLS_PER_PLAY = 7;
 const PLAY_SECONDS = 60 * 60;
 

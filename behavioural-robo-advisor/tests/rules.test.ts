@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { problemWith } from "../lib/figures";
 import { bombAt, patienceState } from "../lib/experiments";
 import { assess, PUSH_BACKS, type PushBack, pushBack, replay } from "../lib/profile";
-import { allowedTopics, TOPICS, type Topic } from "../lib/questions";
+import { estimate, LAKH } from "../lib/goals";
+import { makeHousehold } from "../lib/household";
+import { chances, expected, FRONTIER, mixForScore, volatility } from "../lib/portfolio";
+import { allowedTopics, followUps, optionsOf, PICKS, POOL, QUESTIONS, type Topic } from "../lib/questions";
+import { signalsFor, UNEVEN } from "../lib/signals";
 import { inputOf, mark, players } from "../lib/score";
 import { MONTHS } from "../lib/simulate";
 import { habitsAfter, splitSpending } from "../lib/spending";
@@ -18,7 +22,7 @@ describe("the plan", () => {
       for (const seed of SEEDS) {
         const p: Player = { ...player, seed };
         const a = assess(p);
-        const most = Math.min(90, Math.max(20, Math.round((20 + 0.7 * a.afford.score) / 5) * 5));
+        const most = mixForScore(a.afford.score).equity;
         expect(a.mix.equity).toBeLessThanOrEqual(most);
         for (const ask of Object.keys(PUSH_BACKS) as PushBack[]) {
           const { mix } = pushBack(p, ask);
@@ -77,14 +81,90 @@ describe("the experiments", () => {
 });
 
 describe("the questions", () => {
-  it("always asks about risk within five questions, whatever the AI picks", () => {
-    const walk = (asked: Topic[]) => {
-      const next = allowedTopics(asked);
-      if (next.length === 0) expect(asked).toHaveLength(5), expect(asked).toContain("stated_risk"), expect(new Set(asked).size).toBe(5);
-      for (const t of next) walk([...asked, t]);
-    };
-    walk([]);
-    expect(TOPICS).toHaveLength(8);
+  it("lets the AI ask two different questions from its list, only after the fixed ones", () => {
+    expect(allowedTopics(["phone"])).toEqual([]);
+    for (const one of POOL) {
+      expect(allowedTopics(["stated_risk", one])).toHaveLength(POOL.length - 1);
+      for (const two of allowedTopics(["stated_risk", one])) expect(allowedTopics(["stated_risk", one, two])).toEqual([]);
+    }
+    expect(PICKS).toBe(2);
+  });
+  it("never asks for a private fact outright", () => {
+    for (const q of Object.values(QUESTIONS)) expect(q.question).not.toMatch(/salary|income|earn|savings|how much do you|your age|debt/i);
+  });
+});
+
+describe("goal costs", () => {
+  const answer = (topic: Topic, option: number) => ({ topic, option });
+  it("narrows with every answer, whatever is chosen", () => {
+    for (const which of ["short", "long"] as const)
+      for (let goal = 0; goal < 4; goal++) {
+        const walk = (answers: { topic: Topic; option: number }[], rest: Topic[]) => {
+          const before = estimate(which, answers, 0, 18_000);
+          expect(before.today).toBeGreaterThanOrEqual(before.low * 0.95);
+          expect(before.today).toBeLessThanOrEqual(before.high * 1.05);
+          expect(before.target).toBeGreaterThan(before.today);
+          if (!rest.length) return;
+          optionsOf(rest[0]).forEach((_, i) => {
+            const next = [...answers, answer(rest[0], i)];
+            const after = estimate(which, next, 0, 18_000);
+            expect(after.low).toBeGreaterThanOrEqual(before.low);
+            expect(after.high).toBeLessThanOrEqual(before.high);
+            walk(next, rest.slice(1));
+          });
+        };
+        walk([answer(which === "short" ? "short_goal" : "long_goal", goal)], followUps(which, goal));
+      }
+  });
+  it("stays close to published wedding budgets for 300 guests or so over two functions", () => {
+    // HisabhKaro, 2026, for 300 guests over 2 days: 20 to 35 lakh in Mumbai and Delhi, 8 to 28 lakh in other large cities, 3 to 8 lakh in small ones.
+    const middle = (place: number) => estimate("short", [answer("place", place), answer("short_goal", 0), answer("wedding_guests", 2), answer("wedding_evening", 1), answer("wedding_share", 3)], 0, 0).today / LAKH;
+    expect(middle(0)).toBeGreaterThan(20), expect(middle(0)).toBeLessThan(35);
+    expect(middle(1)).toBeGreaterThan(8), expect(middle(1)).toBeLessThan(28);
+    // Our small-town figure runs a little high, because this answer covers up to 450 guests.
+    expect(middle(2)).toBeGreaterThan(3), expect(middle(2)).toBeLessThan(10);
+  });
+});
+
+describe("the month", () => {
+  it("adds up for every kind of household", () => {
+    for (const seed of SEEDS.slice(0, 40))
+      for (let phone = 0; phone < 4; phone++)
+        for (let month_end = 0; month_end < 4; month_end++)
+          for (const income of [-4, 0, 4]) {
+            const h = makeHousehold({ seed, answers: [{ topic: "phone", option: phone }, { topic: "month_end", option: month_end }], nudges: { income, short: 0, long: 0 } });
+            expect(h.income - h.expenses - h.emi).toBeGreaterThan(0);
+            // The phone data must always tell uneven work from a steady salary.
+            expect(signalsFor(h, seed).unevenness > UNEVEN).toBe(phone < 2);
+          }
+  });
+  it("adds up in every month of the ten years", () => {
+    for (const player of inputs)
+      for (const m of [...replay(player).yours.months, ...replay(player).plan.months]) expect(m.income - m.spending - m.loans).toBeCloseTo(m.left, 4);
+  });
+});
+
+describe("the fund mix", () => {
+  it("is never beaten on both risk and return, and stays inside its limits", () => {
+    for (let equity = 0; equity <= 90; equity += 3)
+      for (let gold = 0; gold <= Math.min(15, 90 - equity); gold += 3) {
+        const mix = { equity, gold, debt: 100 - equity - gold };
+        const rival = FRONTIER.findLast((p) => p.risk <= volatility(mix) + 1e-9);
+        expect(rival!.reward).toBeGreaterThanOrEqual(expected(mix) - 1e-9);
+      }
+    for (const { mix } of FRONTIER) expect(mix.equity + mix.debt + mix.gold === 100 && mix.debt >= 10 && mix.gold <= 15).toBe(true);
+  });
+  it("matches a volatility worked out by hand", () => expect(volatility({ equity: 60, debt: 40, gold: 0 })).toBeCloseTo(Math.sqrt(0.105 ** 2 + 0.01 ** 2 + 2 * 0.105 * 0.01 * 0.08), 10));
+  it("takes more risk as the score rises", () => {
+    for (let s = 1; s <= 100; s++) expect(volatility(mixForScore(s))).toBeGreaterThanOrEqual(volatility(mixForScore(s - 1)));
+  });
+  it("gives a lower chance to a bigger target", () => {
+    const savings = Array<number>(120).fill(5_000);
+    const mix = mixForScore(50);
+    const odds = [6, 8, 10, 12, 16].map((lakh) => chances(savings, mix, lakh * LAKH, 1).chance);
+    expect(odds).toEqual([...odds].sort((a, b) => b - a));
+    expect(odds[0]).toBeGreaterThan(95);
+    expect(odds[4]).toBeLessThan(5);
   });
 });
 

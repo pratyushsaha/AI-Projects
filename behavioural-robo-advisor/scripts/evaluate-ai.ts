@@ -12,7 +12,7 @@ const replies = [];
 for (const p of players) {
   const player = inputOf(p);
   const steps: StepInput[] = [
-    ...[2, 3, 4].map((n) => ({ step: "question" as const, player: { ...player, answers: player.answers.slice(0, n) } })),
+    ...[2, 1].map((n) => ({ step: "question" as const, player: { ...player, answers: player.answers.slice(0, -n) } })),
     ...(assess(player).mismatch ? [{ step: "mismatch" as const, player }] : []),
     { step: "explain", player },
     { step: "pushback", player, ask: "all_equity" },
