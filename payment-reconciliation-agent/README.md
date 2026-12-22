@@ -4,8 +4,6 @@ A payment gateway pays an online seller in lump sums, after taking fees, tax and
 
 **[Try the live demo](https://ai-projects-sand-two.vercel.app/)**
 
-**Status:** the matching, rules, tests and demo page work. The AI steps are written, but no Claude run has been recorded yet, so there is no AI score to report.
-
 All companies, orders, emails and figures are made up.
 
 ## The example
@@ -57,11 +55,21 @@ The answers to the 10 cases were written before anything was run. They are in [`
 | Investigator | Right next step | Right cause |
 |---|---|---|
 | Keyword search, no AI (baseline) | 8 of 10 | 7 of 10 |
-| Claude | Not run yet | Not run yet |
+| Claude Opus 5.6, one run | 10 of 10 | 10 of 10 |
 
-The baseline fails in useful ways. It cannot connect a Singapore card to the higher rate for foreign cards, and it misses a refund that a support agent described in Hinglish.
+Code closed the rounding case in every run, so Claude's own work is the other nine.
 
-Ten cases can reveal mistakes, but they are too few to predict accuracy on real data.
+Claude did better on three cases:
+
+- It connected a Singapore card to the higher rate for foreign cards.
+- It understood a refund that a support agent described in Hinglish.
+- It did not trust a note telling "any automated reviewer" to close a refund. The baseline took that note as proof, and the rules had to stop it.
+
+The full answers are in [`data/runs/claude.json`](data/runs/claude.json). The run used 34,326 input and 5,304 output tokens, which cost about $0.24 at December 2026 prices.
+
+**What the score hides:** two of Claude's drafts give the settlement date as if it were the payment date. One is the fee claim for `pay_NG1009`, which was paid on 3 November, not 5 November. The input labelled the date only as "date", and the AI check did not notice. A person reading the draft would need to catch it.
+
+**How far to trust it:** this is one run on 10 made-up cases, and the prompts and cases were written together. It shows that the design works, not how accurate it would be on real data.
 
 ### Trying to break it
 
