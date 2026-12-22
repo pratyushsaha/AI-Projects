@@ -40,7 +40,7 @@ export default function Nerves({ seed, onDone }: { seed: number; onDone: (often:
           {second ? "The odds are the same, but you now choose for three turns at once and see only the combined result." : `Each turn you get ${rupees(STAKE)} of pretend money. Whatever you invest has an even chance of gaining ${pct(UP)} or losing ${pct(DOWN)}. You see the result every turn.`}
         </p>
         {finished ? (
-          <div className="actions"><button className="primary" onClick={() => onDone(often, seldom)}>Set your goals</button></div>
+          <div className="actions"><button className="primary" onClick={() => onDone(often, seldom)}>Carry on</button></div>
         ) : (
           <fieldset className="shares">
             <legend>{second ? `Invest in each of turns ${seldom.length * 3 + 1} to ${seldom.length * 3 + 3}` : `Turn ${often.length + 1} of 6: invest`}</legend>

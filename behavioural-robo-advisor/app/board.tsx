@@ -8,7 +8,7 @@ export function square(month: number) {
   const step = month % 12;
   return { x: (row % 2 ? 11 - step : step) * SIZE + SIZE / 2, y: (9 - row) * SIZE + SIZE / 2 };
 }
-export const EVENT_NAME: Record<EventId, string> = { bonus: "First bonus", tip: "Hot tip", crash: "Market crash", medical: "Medical bill", delay: "Late salary", boom: "Market boom" };
+export const EVENT_NAME: Record<EventId, string> = { bonus: "First bonus", tip: "Hot tip", crash: "Market crash", medical: "Medical bill", delay: "Late pay", boom: "Market boom" };
 const GOOD: EventId[] = ["bonus", "boom"];
 
 function Snake({ month }: { month: number }) {

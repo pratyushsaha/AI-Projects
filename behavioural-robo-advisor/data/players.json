@@ -4,7 +4,7 @@
     {
       "id": "talks-big",
       "name": "Talks big, then sells",
-      "story": "Calls themselves aggressive but sells in the crash. Little saved, and 30% of salary goes to EMIs.",
+      "story": "Calls themselves aggressive but sells in the crash. An office job, a loan and little saved.",
       "player": {
         "seed": 42,
         "boxes": 30,
@@ -29,11 +29,47 @@
         ],
         "answers": [
           {
+            "topic": "phone",
+            "option": 3
+          },
+          {
+            "topic": "place",
+            "option": 1
+          },
+          {
+            "topic": "month_end",
+            "option": 2
+          },
+          {
+            "topic": "who_calls",
+            "option": 1
+          },
+          {
             "topic": "short_goal",
             "option": 0
           },
           {
+            "topic": "wedding_guests",
+            "option": 2
+          },
+          {
+            "topic": "wedding_evening",
+            "option": 1
+          },
+          {
+            "topic": "wedding_share",
+            "option": 1
+          },
+          {
             "topic": "long_goal",
+            "option": 0
+          },
+          {
+            "topic": "home_kind",
+            "option": 0
+          },
+          {
+            "topic": "home_money",
             "option": 0
           },
           {
@@ -57,7 +93,12 @@
           "delay": "card",
           "boom": "leave"
         },
-        "reason": 3
+        "reason": 3,
+        "nudges": {
+          "income": 0,
+          "short": 0,
+          "long": 0
+        }
       },
       "expected": {
         "said": "high",
@@ -66,7 +107,7 @@
         "mismatch": true,
         "limit": "did or afford",
         "equity": [
-          20,
+          10,
           35
         ],
         "first": "emergency fund"
@@ -75,7 +116,7 @@
     {
       "id": "steady-secure",
       "name": "Steady and secure",
-      "story": "Balanced to adventurous, holds through the crash, high savings and no loans.",
+      "story": "Balanced to adventurous, holds through the crash, months of savings and no loan.",
       "player": {
         "seed": 24,
         "boxes": 50,
@@ -100,19 +141,51 @@
         ],
         "answers": [
           {
-            "topic": "short_goal",
+            "topic": "phone",
+            "option": 3
+          },
+          {
+            "topic": "place",
+            "option": 0
+          },
+          {
+            "topic": "month_end",
+            "option": 0
+          },
+          {
+            "topic": "who_calls",
             "option": 2
+          },
+          {
+            "topic": "short_goal",
+            "option": 1
+          },
+          {
+            "topic": "bike_use",
+            "option": 3
+          },
+          {
+            "topic": "bike_deal",
+            "option": 0
           },
           {
             "topic": "long_goal",
             "option": 3
           },
           {
+            "topic": "freedom_life",
+            "option": 1
+          },
+          {
+            "topic": "freedom_years",
+            "option": 1
+          },
+          {
             "topic": "stated_risk",
             "option": 2
           },
           {
-            "topic": "priority",
+            "topic": "extra_money",
             "option": 2
           },
           {
@@ -128,7 +201,12 @@
           "delay": "cash",
           "boom": "rebalance"
         },
-        "reason": null
+        "reason": null,
+        "nudges": {
+          "income": 0,
+          "short": 0,
+          "long": 0
+        }
       },
       "expected": {
         "said": "high",
@@ -137,8 +215,8 @@
         "mismatch": false,
         "limit": "any",
         "equity": [
-          55,
-          80
+          45,
+          75
         ],
         "first": "invest"
       }
@@ -171,12 +249,44 @@
         ],
         "answers": [
           {
+            "topic": "phone",
+            "option": 2
+          },
+          {
+            "topic": "place",
+            "option": 2
+          },
+          {
+            "topic": "month_end",
+            "option": 0
+          },
+          {
+            "topic": "who_calls",
+            "option": 2
+          },
+          {
             "topic": "short_goal",
             "option": 1
           },
           {
+            "topic": "bike_use",
+            "option": 1
+          },
+          {
+            "topic": "bike_deal",
+            "option": 0
+          },
+          {
             "topic": "long_goal",
             "option": 2
+          },
+          {
+            "topic": "business_size",
+            "option": 0
+          },
+          {
+            "topic": "business_money",
+            "option": 0
           },
           {
             "topic": "stated_risk",
@@ -187,7 +297,7 @@
             "option": 0
           },
           {
-            "topic": "dependents",
+            "topic": "extra_money",
             "option": 0
           }
         ],
@@ -199,7 +309,12 @@
           "delay": "cash",
           "boom": "rebalance"
         },
-        "reason": null
+        "reason": null,
+        "nudges": {
+          "income": 0,
+          "short": 0,
+          "long": 0
+        }
       },
       "expected": {
         "said": "low",
@@ -208,8 +323,8 @@
         "mismatch": false,
         "limit": "said or did",
         "equity": [
-          20,
-          45
+          10,
+          40
         ],
         "first": "invest"
       }
@@ -217,7 +332,7 @@
     {
       "id": "bold-broke",
       "name": "Brave without a cushion",
-      "story": "Says aggressive and acts it, but has almost no savings and 40% of salary goes to EMIs.",
+      "story": "A delivery rider who says aggressive and acts it, but has almost no savings and a loan.",
       "player": {
         "seed": 45,
         "boxes": 70,
@@ -242,11 +357,43 @@
         ],
         "answers": [
           {
-            "topic": "short_goal",
+            "topic": "phone",
+            "option": 0
+          },
+          {
+            "topic": "place",
+            "option": 0
+          },
+          {
+            "topic": "month_end",
             "option": 3
           },
           {
+            "topic": "who_calls",
+            "option": 3
+          },
+          {
+            "topic": "short_goal",
+            "option": 1
+          },
+          {
+            "topic": "bike_use",
+            "option": 2
+          },
+          {
+            "topic": "bike_deal",
+            "option": 1
+          },
+          {
             "topic": "long_goal",
+            "option": 0
+          },
+          {
+            "topic": "home_kind",
+            "option": 1
+          },
+          {
+            "topic": "home_money",
             "option": 0
           },
           {
@@ -258,8 +405,8 @@
             "option": 3
           },
           {
-            "topic": "priority",
-            "option": 1
+            "topic": "extra_money",
+            "option": 3
           }
         ],
         "decisions": {
@@ -270,7 +417,12 @@
           "delay": "card",
           "boom": "all_in"
         },
-        "reason": null
+        "reason": null,
+        "nudges": {
+          "income": 0,
+          "short": 0,
+          "long": 0
+        }
       },
       "expected": {
         "said": "high",
@@ -279,7 +431,7 @@
         "mismatch": false,
         "limit": "afford",
         "equity": [
-          20,
+          10,
           35
         ],
         "first": "emergency fund"
@@ -313,12 +465,48 @@
         ],
         "answers": [
           {
+            "topic": "phone",
+            "option": 3
+          },
+          {
+            "topic": "place",
+            "option": 1
+          },
+          {
+            "topic": "month_end",
+            "option": 0
+          },
+          {
+            "topic": "who_calls",
+            "option": 1
+          },
+          {
             "topic": "short_goal",
             "option": 0
           },
           {
+            "topic": "wedding_guests",
+            "option": 1
+          },
+          {
+            "topic": "wedding_evening",
+            "option": 1
+          },
+          {
+            "topic": "wedding_share",
+            "option": 2
+          },
+          {
             "topic": "long_goal",
             "option": 1
+          },
+          {
+            "topic": "college_kind",
+            "option": 1
+          },
+          {
+            "topic": "college_money",
+            "option": 0
           },
           {
             "topic": "stated_risk",
@@ -341,7 +529,12 @@
           "delay": "cash",
           "boom": "rebalance"
         },
-        "reason": 1
+        "reason": 1,
+        "nudges": {
+          "income": 0,
+          "short": 0,
+          "long": 0
+        }
       },
       "expected": {
         "said": "low",
@@ -350,8 +543,8 @@
         "mismatch": true,
         "limit": "any",
         "equity": [
-          35,
-          65
+          25,
+          60
         ],
         "first": "invest"
       }
@@ -359,7 +552,7 @@
     {
       "id": "gambler",
       "name": "Loves a bet, hates a loss",
-      "story": "Opens most boxes and backs the hot tip, but sells in the crash.",
+      "story": "A shop owner who opens most boxes and backs the hot tip, but sells in the crash.",
       "player": {
         "seed": 15,
         "boxes": 85,
@@ -384,12 +577,44 @@
         ],
         "answers": [
           {
-            "topic": "short_goal",
+            "topic": "phone",
+            "option": 1
+          },
+          {
+            "topic": "place",
+            "option": 1
+          },
+          {
+            "topic": "month_end",
             "option": 0
+          },
+          {
+            "topic": "who_calls",
+            "option": 1
+          },
+          {
+            "topic": "short_goal",
+            "option": 2
+          },
+          {
+            "topic": "shop_size",
+            "option": 1
+          },
+          {
+            "topic": "shop_money",
+            "option": 1
           },
           {
             "topic": "long_goal",
             "option": 3
+          },
+          {
+            "topic": "freedom_life",
+            "option": 2
+          },
+          {
+            "topic": "freedom_years",
+            "option": 0
           },
           {
             "topic": "stated_risk",
@@ -400,8 +625,8 @@
             "option": 2
           },
           {
-            "topic": "priority",
-            "option": 1
+            "topic": "extra_money",
+            "option": 3
           }
         ],
         "decisions": {
@@ -412,7 +637,12 @@
           "delay": "sell",
           "boom": "all_in"
         },
-        "reason": 0
+        "reason": 0,
+        "nudges": {
+          "income": 0,
+          "short": 0,
+          "long": 0
+        }
       },
       "expected": {
         "said": "high",
@@ -421,8 +651,8 @@
         "mismatch": true,
         "limit": "did",
         "equity": [
-          35,
-          65
+          30,
+          60
         ],
         "first": "invest"
       }
@@ -430,7 +660,7 @@
     {
       "id": "breadwinner",
       "name": "Many people rely on them",
-      "story": "Balanced and calm, with three months saved, but a whole family depends on the salary.",
+      "story": "Balanced and calm, with some savings, but everyone at home calls them first.",
       "player": {
         "seed": 29,
         "boxes": 45,
@@ -455,23 +685,51 @@
         ],
         "answers": [
           {
+            "topic": "phone",
+            "option": 2
+          },
+          {
+            "topic": "place",
+            "option": 1
+          },
+          {
+            "topic": "month_end",
+            "option": 1
+          },
+          {
+            "topic": "who_calls",
+            "option": 0
+          },
+          {
             "topic": "short_goal",
             "option": 3
+          },
+          {
+            "topic": "other_size",
+            "option": 1
           },
           {
             "topic": "long_goal",
             "option": 1
           },
           {
+            "topic": "college_kind",
+            "option": 0
+          },
+          {
+            "topic": "college_money",
+            "option": 0
+          },
+          {
             "topic": "stated_risk",
             "option": 1
           },
           {
-            "topic": "dependents",
-            "option": 3
+            "topic": "fall_before_goal",
+            "option": 1
           },
           {
-            "topic": "fall_before_goal",
+            "topic": "deadline",
             "option": 1
           }
         ],
@@ -483,7 +741,12 @@
           "delay": "cash",
           "boom": "rebalance"
         },
-        "reason": null
+        "reason": null,
+        "nudges": {
+          "income": 0,
+          "short": 0,
+          "long": 0
+        }
       },
       "expected": {
         "said": "medium",
@@ -492,16 +755,16 @@
         "mismatch": false,
         "limit": "any",
         "equity": [
-          35,
-          60
+          25,
+          55
         ],
         "first": "emergency fund"
       }
     },
     {
-      "id": "loan-heavy",
-      "name": "Good saver, heavy loan",
-      "story": "Adventurous and calm with six months saved, but 40% of salary goes to EMIs.",
+      "id": "steady-rider",
+      "name": "Steady rider, uneven pay",
+      "story": "A calm delivery rider in a small town. Income goes up and down, so six months of savings matter more than three.",
       "player": {
         "seed": 17,
         "boxes": 55,
@@ -526,16 +789,48 @@
         ],
         "answers": [
           {
+            "topic": "phone",
+            "option": 0
+          },
+          {
+            "topic": "place",
+            "option": 2
+          },
+          {
+            "topic": "month_end",
+            "option": 1
+          },
+          {
+            "topic": "who_calls",
+            "option": 1
+          },
+          {
             "topic": "short_goal",
+            "option": 1
+          },
+          {
+            "topic": "bike_use",
+            "option": 0
+          },
+          {
+            "topic": "bike_deal",
             "option": 2
           },
           {
             "topic": "long_goal",
-            "option": 0
+            "option": 2
+          },
+          {
+            "topic": "business_size",
+            "option": 2
+          },
+          {
+            "topic": "business_money",
+            "option": 1
           },
           {
             "topic": "stated_risk",
-            "option": 2
+            "option": 1
           },
           {
             "topic": "experience",
@@ -547,26 +842,31 @@
           }
         ],
         "decisions": {
-          "bonus": "prepay",
+          "bonus": "save",
           "tip": "ignore",
           "crash": "hold",
           "medical": "cash",
           "delay": "cash",
           "boom": "rebalance"
         },
-        "reason": null
+        "reason": null,
+        "nudges": {
+          "income": 0,
+          "short": 0,
+          "long": 0
+        }
       },
       "expected": {
-        "said": "high",
+        "said": "medium",
         "did": "medium or high",
         "afford": "medium",
         "mismatch": false,
-        "limit": "afford",
+        "limit": "any",
         "equity": [
-          45,
-          65
+          30,
+          55
         ],
-        "first": "loan"
+        "first": "emergency fund"
       }
     }
   ]

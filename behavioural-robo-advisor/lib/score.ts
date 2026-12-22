@@ -10,10 +10,10 @@ export const inputOf = (p: TestPlayer): Player => PlayerSchema.parse(p.player);
 export function mark(p: TestPlayer) {
   const player = inputOf(p);
   const a = assess(player);
-  const first = a.emergencyGap > 0 ? "emergency fund" : a.strategy.bonusToLoan > 0 ? "loan" : "invest";
+  const first = a.emergencyGap > 0 ? "emergency fund" : "invest";
   const [low, high] = p.expected.equity;
   const fits = (equity: number) => equity >= low && equity <= high;
-  const baseline = questionnaireOnly(player.answers).long.equity;
+  const baseline = questionnaireOnly(player).long.equity;
   const checks = {
     said: p.expected.said.split(" or ").includes(level(a.said)),
     did: p.expected.did.split(" or ").includes(level(a.did.score)),

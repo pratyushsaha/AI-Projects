@@ -1,22 +1,22 @@
 /** What each AI step is told, and what is shown if the AI is unavailable. Shared by the page and the server. */
 import { rupees } from "./money";
-import { assess, level, type PushBack, PUSH_BACKS, pushBack } from "./profile";
-import { allowedTopics, QUESTIONS, REASON_QUESTION, type Topic } from "./questions";
+import { assess, goalChances, level, oddsText, type PushBack, PUSH_BACKS, pushBack, replay } from "./profile";
+import { allowedTopics, optionsOf, QUESTIONS, REASON_QUESTION, type Topic } from "./questions";
 import type { Player } from "./types";
 
 export type StepInput = { step: "question" | "mismatch" | "explain"; player: Player } | { step: "pushback"; player: Player; ask: PushBack };
 export type StepOutput = { text: string; why: string; topic?: Topic };
 
-const chosen = (player: Player) => player.answers.map((a) => ({ about: QUESTIONS[a.topic].about, answer: QUESTIONS[a.topic].options[a.option] }));
+const chosen = (player: Player) => player.answers.map((a) => ({ about: QUESTIONS[a.topic].about, answer: optionsOf(a.topic)[a.option].label }));
 const CRASH = { sell: "sold everything", pause: "stopped investing for a year", hold: "changed nothing", buy: "bought more" };
-const TIP = { big: "put three months of salary into it", small: "put half a month of salary into it", ignore: "ignored it" };
+const TIP = { big: "put three months of pay into it", small: "put half a month of pay into it", ignore: "ignored it" };
 const BOOM = { all_in: "moved everything into equity", leave: "stopped rebalancing", rebalance: "kept to the plan" };
 
 export function factsFor(input: StepInput): Record<string, unknown> {
   const { player } = input;
   if (input.step === "question") {
     const topics = allowedTopics(player.answers.map((a) => a.topic));
-    return { answers_so_far: chosen(player), topics_you_may_choose: topics.map((id) => ({ id, about: QUESTIONS[id].about, fixed_answer_options: QUESTIONS[id].options })) };
+    return { answers_so_far: chosen(player), topics_you_may_choose: topics.map((id) => ({ id, about: QUESTIONS[id].about, fixed_answer_options: optionsOf(id).map((o) => o.label) })) };
   }
   const a = assess(player);
   const d = player.decisions;
@@ -33,18 +33,23 @@ export function factsFor(input: StepInput): Record<string, unknown> {
     },
     simulated_household: {
       risk_it_can_afford: level(a.afford.score),
-      salary: rupees(a.household.salary),
+      earns_each_month: rupees(a.household.income),
+      income_is_uneven: a.uneven,
       emi: rupees(a.household.emi),
-      emi_share_of_salary: `${Math.round(a.afford.emiShare * 100)}%`,
+      emi_share_of_income: `${Math.round(a.afford.emiShare * 100)}%`,
       savings: rupees(a.household.savings),
       months_of_spending_saved: a.afford.months.toFixed(1),
       left_over_each_month: rupees(a.afford.spare),
     },
   };
   if (input.step === "mismatch") return facts;
+  const odds = goalChances(player, replay(player).plan, a.mix);
   facts.plan = {
     long_term_mix: { equity_index: `${a.mix.equity}%`, debt: `${a.mix.debt}%`, gold: `${a.mix.gold}%` },
     short_term_goal: `${a.goals.short.name}, in debt and savings only`,
+    chance_of_reaching_short_term_goal: oddsText(odds.short.chance),
+    long_term_goal: a.goals.long.name,
+    chance_of_reaching_long_term_goal: oddsText(odds.long.chance),
     emergency_fund_target: `${rupees(a.emergencyTarget)} (${a.emergencyMonths} months of spending)`,
     still_to_save_for_it: rupees(a.emergencyGap),
     rules_applied: a.rules.map((r) => r.text),

@@ -3,7 +3,7 @@ import { Redis } from "@upstash/redis";
 import { z } from "zod";
 import { askAdvisor } from "../../../lib/advisor";
 import { spendCall, startPlay, type Store } from "../../../lib/limits";
-import { allowedTopics, FIXED } from "../../../lib/questions";
+import { allowedTopics } from "../../../lib/questions";
 import { PlayerSchema } from "../../../lib/types";
 
 export const maxDuration = 30;
@@ -31,10 +31,7 @@ export async function POST(request: Request) {
   const parsed = Body.safeParse(json);
   if (!parsed.success) return new Response("Bad request", { status: 400 });
   const body = parsed.data;
-  if (body.step === "question") {
-    const asked = body.player.answers.map((a) => a.topic);
-    if (asked.length < FIXED.length || allowedTopics(asked).length === 0) return new Response("Bad request", { status: 400 });
-  }
+  if (body.step === "question" && allowedTopics(body.player.answers.map((a) => a.topic)).length === 0) return new Response("Bad request", { status: 400 });
   if (!ready()) return off("Live AI is not switched on");
 
   try {

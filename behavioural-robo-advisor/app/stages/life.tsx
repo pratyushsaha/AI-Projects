@@ -3,25 +3,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { rupees } from "../../lib/money";
 import { assess, questionnaireOnly } from "../../lib/profile";
-import { EVENTS, MONTHS, simulate } from "../../lib/simulate";
+import { EVENTS, type Month, MONTHS, simulate } from "../../lib/simulate";
 import { habitsAfter, splitSpending } from "../../lib/spending";
 import type { Decisions, Player, Trace } from "../../lib/types";
 import Board from "../board";
 import { SpendingMonth } from "./spending";
+import { MonthBar } from "./estimates";
 import { eventCard } from "./events";
 
 const SPEED = 110;
 
 export default function Life({ player, onDecide, log, onDone }: { player: Player; onDecide: (d: Decisions) => void; log: (part: string, entry: Trace) => void; onDone: () => void }) {
   const { household, goals } = useMemo(() => assess(player), [player]);
-  const strategy = useMemo(() => questionnaireOnly(player.answers), [player.answers]);
+  const strategy = useMemo(() => questionnaireOnly(player), [player]);
   const life = useMemo(() => simulate(household, goals, strategy, player.decisions, player.seed), [household, goals, strategy, player.decisions, player.seed]);
   const splits = useMemo(() => splitSpending(life.months, player.seed), [life, player.seed]);
-  const [started, setStarted] = useState(false);
-  const [shown, setShown] = useState(-1);
-  const logged = useRef(-1);
-  const card = useRef<HTMLHeadingElement>(null);
   const last = life.months.length - 1;
+  // Coming back to this page picks up where the game stopped.
+  const back = Object.keys(player.decisions).length > 0;
+  const [started, setStarted] = useState(back);
+  const [shown, setShown] = useState(back ? last : -1);
+  const logged = useRef(back ? last : -1);
+  const card = useRef<HTMLHeadingElement>(null);
   const paused = started && shown >= last;
 
   useEffect(() => {
@@ -67,29 +70,27 @@ export default function Life({ player, onDecide, log, onDone }: { player: Player
       </div>
       <div className="life-side">
         <p className="step">Ten years, one square a month</p>
-        <h1 tabIndex={-1}>{started ? `Year ${Math.floor(month / 12) + 1}, month ${(month % 12) + 1}` : "Meet your simulated life"}</h1>
+        <h1 tabIndex={-1}>{started ? `Year ${Math.floor(month / 12) + 1}, month ${(month % 12) + 1}` : "Ready for ten years of this life?"}</h1>
 
         {started ? (
           <>
             <Bar name={goals.short.name} value={now.short} target={goals.short.target} due={shown >= goals.short.months ? "used in year " + goals.short.months / 12 : `in ${goals.short.months / 12} years`} />
             <Bar name={goals.long.name} value={now.long} target={goals.long.target} due="in 10 years" />
             <dl className="figures">
-              <div><dt>Savings</dt><dd>{rupees(now.cash)}</dd></div>
-              <div><dt>Loans</dt><dd>{rupees(now.debts)}</dd></div>
+              <div><dt>In savings</dt><dd>{rupees(now.cash)}</dd></div>
+              <div><dt>Loans still owed</dt><dd>{rupees(now.debts)}</dd></div>
             </dl>
-
+            <Sum month={now} />
           </>
         ) : (
           <>
+            <MonthBar income={household.income} spending={household.expenses} loans={household.emi} />
             <dl className="figures">
-              <div><dt>Salary</dt><dd>{rupees(household.salary)}</dd></div>
-              <div><dt>Monthly spending</dt><dd>{rupees(household.expenses)}</dd></div>
-              <div><dt>Loan EMI</dt><dd>{household.emi ? rupees(household.emi) : "None"}</dd></div>
-              <div><dt>Savings</dt><dd>{rupees(household.savings)}</dd></div>
+              <div><dt>Already saved, separate from the month above</dt><dd>{rupees(household.savings)}</dd></div>
               <div><dt>{goals.short.name}, in {goals.short.months / 12} years</dt><dd>{rupees(goals.short.target)}</dd></div>
               <div><dt>{goals.long.name}, in 10 years</dt><dd>{rupees(goals.long.target)}</dd></div>
             </dl>
-            <p>These figures are made up. You start with the mix a questionnaire alone would give you: <b>{strategy.long.equity}% equity, {strategy.long.debt}% debt, {strategy.long.gold}% gold</b>. The game stops six times for you to decide.</p>
+            <p>These are estimates from your answers. You start with the mix a questionnaire alone would give you: <b>{strategy.long.equity}% equity, {strategy.long.debt}% debt, {strategy.long.gold}% gold</b>. The game stops six times for you to decide.</p>
             <button className="primary" onClick={() => { log("Ten years", { by: "Code", text: `Started with ${strategy.long.equity}% equity, based only on your answers.` }); setStarted(true); }}>Start year 1</button>
           </>
         )}
@@ -115,6 +116,18 @@ export default function Life({ player, onDecide, log, onDone }: { player: Player
         )}
       </div>
     </section>
+  );
+}
+
+/** This month's money. The first figure always equals the other three together. */
+function Sum({ month }: { month: Month }) {
+  const [income, spending, loans] = [month.income, month.spending, month.loans].map(Math.round);
+  // Worked out from the rounded figures, so what is on screen adds up to the rupee.
+  const left = income - spending - loans;
+  return (
+    <p className="this-month">
+      <span>{rupees(income)}<small>came in</small></span> = <span>{rupees(spending)}<small>spent</small></span> + <span>{rupees(loans)}<small>to loans</small></span> {left < 0 ? "−" : "+"} <span>{rupees(Math.abs(left))}<small>{left < 0 ? "taken from savings" : "left to save"}</small></span>
+    </p>
   );
 }
 
