@@ -1,0 +1,573 @@
+{
+  "note": "Eight made-up players. The expected results were written before the scores were run on them, by the same author who wrote the rules.",
+  "players": [
+    {
+      "id": "talks-big",
+      "name": "Talks big, then sells",
+      "story": "Calls themselves aggressive but sells in the crash. Little saved, and 30% of salary goes to EMIs.",
+      "player": {
+        "seed": 42,
+        "boxes": 30,
+        "patience": [
+          true,
+          false,
+          false,
+          true,
+          false
+        ],
+        "often": [
+          50,
+          25,
+          25,
+          0,
+          25,
+          25
+        ],
+        "seldom": [
+          75,
+          75
+        ],
+        "answers": [
+          {
+            "topic": "short_goal",
+            "option": 0
+          },
+          {
+            "topic": "long_goal",
+            "option": 0
+          },
+          {
+            "topic": "stated_risk",
+            "option": 3
+          },
+          {
+            "topic": "experience",
+            "option": 1
+          },
+          {
+            "topic": "deadline",
+            "option": 0
+          }
+        ],
+        "decisions": {
+          "bonus": "spend",
+          "tip": "small",
+          "crash": "sell",
+          "medical": "loan",
+          "delay": "card",
+          "boom": "leave"
+        },
+        "reason": 3
+      },
+      "expected": {
+        "said": "high",
+        "did": "low",
+        "afford": "low",
+        "mismatch": true,
+        "limit": "did or afford",
+        "equity": [
+          20,
+          35
+        ],
+        "first": "emergency fund"
+      }
+    },
+    {
+      "id": "steady-secure",
+      "name": "Steady and secure",
+      "story": "Balanced to adventurous, holds through the crash, high savings and no loans.",
+      "player": {
+        "seed": 24,
+        "boxes": 50,
+        "patience": [
+          true,
+          true,
+          false,
+          true,
+          false
+        ],
+        "often": [
+          50,
+          75,
+          50,
+          75,
+          50,
+          75
+        ],
+        "seldom": [
+          75,
+          75
+        ],
+        "answers": [
+          {
+            "topic": "short_goal",
+            "option": 2
+          },
+          {
+            "topic": "long_goal",
+            "option": 3
+          },
+          {
+            "topic": "stated_risk",
+            "option": 2
+          },
+          {
+            "topic": "priority",
+            "option": 2
+          },
+          {
+            "topic": "experience",
+            "option": 3
+          }
+        ],
+        "decisions": {
+          "bonus": "invest",
+          "tip": "ignore",
+          "crash": "hold",
+          "medical": "cash",
+          "delay": "cash",
+          "boom": "rebalance"
+        },
+        "reason": null
+      },
+      "expected": {
+        "said": "high",
+        "did": "medium or high",
+        "afford": "high",
+        "mismatch": false,
+        "limit": "any",
+        "equity": [
+          55,
+          80
+        ],
+        "first": "invest"
+      }
+    },
+    {
+      "id": "cautious-secure",
+      "name": "Cautious with plenty saved",
+      "story": "Could afford risk but does not want it.",
+      "player": {
+        "seed": 28,
+        "boxes": 20,
+        "patience": [
+          true,
+          false,
+          true,
+          false,
+          false
+        ],
+        "often": [
+          25,
+          0,
+          25,
+          0,
+          25,
+          0
+        ],
+        "seldom": [
+          25,
+          25
+        ],
+        "answers": [
+          {
+            "topic": "short_goal",
+            "option": 1
+          },
+          {
+            "topic": "long_goal",
+            "option": 2
+          },
+          {
+            "topic": "stated_risk",
+            "option": 0
+          },
+          {
+            "topic": "fall_before_goal",
+            "option": 0
+          },
+          {
+            "topic": "dependents",
+            "option": 0
+          }
+        ],
+        "decisions": {
+          "bonus": "save",
+          "tip": "ignore",
+          "crash": "pause",
+          "medical": "cash",
+          "delay": "cash",
+          "boom": "rebalance"
+        },
+        "reason": null
+      },
+      "expected": {
+        "said": "low",
+        "did": "low or medium",
+        "afford": "high",
+        "mismatch": false,
+        "limit": "said or did",
+        "equity": [
+          20,
+          45
+        ],
+        "first": "invest"
+      }
+    },
+    {
+      "id": "bold-broke",
+      "name": "Brave without a cushion",
+      "story": "Says aggressive and acts it, but has almost no savings and 40% of salary goes to EMIs.",
+      "player": {
+        "seed": 45,
+        "boxes": 70,
+        "patience": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "often": [
+          100,
+          75,
+          100,
+          100,
+          75,
+          100
+        ],
+        "seldom": [
+          100,
+          100
+        ],
+        "answers": [
+          {
+            "topic": "short_goal",
+            "option": 3
+          },
+          {
+            "topic": "long_goal",
+            "option": 0
+          },
+          {
+            "topic": "stated_risk",
+            "option": 3
+          },
+          {
+            "topic": "fall_before_goal",
+            "option": 3
+          },
+          {
+            "topic": "priority",
+            "option": 1
+          }
+        ],
+        "decisions": {
+          "bonus": "invest",
+          "tip": "big",
+          "crash": "buy",
+          "medical": "loan",
+          "delay": "card",
+          "boom": "all_in"
+        },
+        "reason": null
+      },
+      "expected": {
+        "said": "high",
+        "did": "high",
+        "afford": "low",
+        "mismatch": false,
+        "limit": "afford",
+        "equity": [
+          20,
+          35
+        ],
+        "first": "emergency fund"
+      }
+    },
+    {
+      "id": "quietly-brave",
+      "name": "Braver than they think",
+      "story": "Says cautious, then holds in the crash and invests steadily.",
+      "player": {
+        "seed": 34,
+        "boxes": 50,
+        "patience": [
+          true,
+          true,
+          true,
+          false,
+          true
+        ],
+        "often": [
+          75,
+          75,
+          75,
+          75,
+          50,
+          75
+        ],
+        "seldom": [
+          75,
+          75
+        ],
+        "answers": [
+          {
+            "topic": "short_goal",
+            "option": 0
+          },
+          {
+            "topic": "long_goal",
+            "option": 1
+          },
+          {
+            "topic": "stated_risk",
+            "option": 0
+          },
+          {
+            "topic": "deadline",
+            "option": 2
+          },
+          {
+            "topic": "experience",
+            "option": 0
+          }
+        ],
+        "decisions": {
+          "bonus": "invest",
+          "tip": "ignore",
+          "crash": "hold",
+          "medical": "cash",
+          "delay": "cash",
+          "boom": "rebalance"
+        },
+        "reason": 1
+      },
+      "expected": {
+        "said": "low",
+        "did": "medium or high",
+        "afford": "high",
+        "mismatch": true,
+        "limit": "any",
+        "equity": [
+          35,
+          65
+        ],
+        "first": "invest"
+      }
+    },
+    {
+      "id": "gambler",
+      "name": "Loves a bet, hates a loss",
+      "story": "Opens most boxes and backs the hot tip, but sells in the crash.",
+      "player": {
+        "seed": 15,
+        "boxes": 85,
+        "patience": [
+          false,
+          false,
+          false,
+          true,
+          false
+        ],
+        "often": [
+          100,
+          75,
+          100,
+          50,
+          100,
+          75
+        ],
+        "seldom": [
+          100,
+          100
+        ],
+        "answers": [
+          {
+            "topic": "short_goal",
+            "option": 0
+          },
+          {
+            "topic": "long_goal",
+            "option": 3
+          },
+          {
+            "topic": "stated_risk",
+            "option": 3
+          },
+          {
+            "topic": "experience",
+            "option": 2
+          },
+          {
+            "topic": "priority",
+            "option": 1
+          }
+        ],
+        "decisions": {
+          "bonus": "spend",
+          "tip": "big",
+          "crash": "sell",
+          "medical": "sell",
+          "delay": "sell",
+          "boom": "all_in"
+        },
+        "reason": 0
+      },
+      "expected": {
+        "said": "high",
+        "did": "medium",
+        "afford": "high",
+        "mismatch": true,
+        "limit": "did",
+        "equity": [
+          35,
+          65
+        ],
+        "first": "invest"
+      }
+    },
+    {
+      "id": "breadwinner",
+      "name": "Many people rely on them",
+      "story": "Balanced and calm, with three months saved, but a whole family depends on the salary.",
+      "player": {
+        "seed": 29,
+        "boxes": 45,
+        "patience": [
+          true,
+          true,
+          false,
+          false,
+          true
+        ],
+        "often": [
+          50,
+          50,
+          50,
+          50,
+          50,
+          50
+        ],
+        "seldom": [
+          50,
+          75
+        ],
+        "answers": [
+          {
+            "topic": "short_goal",
+            "option": 3
+          },
+          {
+            "topic": "long_goal",
+            "option": 1
+          },
+          {
+            "topic": "stated_risk",
+            "option": 1
+          },
+          {
+            "topic": "dependents",
+            "option": 3
+          },
+          {
+            "topic": "fall_before_goal",
+            "option": 1
+          }
+        ],
+        "decisions": {
+          "bonus": "save",
+          "tip": "ignore",
+          "crash": "hold",
+          "medical": "cash",
+          "delay": "cash",
+          "boom": "rebalance"
+        },
+        "reason": null
+      },
+      "expected": {
+        "said": "medium",
+        "did": "medium",
+        "afford": "medium",
+        "mismatch": false,
+        "limit": "any",
+        "equity": [
+          35,
+          60
+        ],
+        "first": "emergency fund"
+      }
+    },
+    {
+      "id": "loan-heavy",
+      "name": "Good saver, heavy loan",
+      "story": "Adventurous and calm with six months saved, but 40% of salary goes to EMIs.",
+      "player": {
+        "seed": 17,
+        "boxes": 55,
+        "patience": [
+          true,
+          false,
+          true,
+          true,
+          false
+        ],
+        "often": [
+          75,
+          50,
+          75,
+          75,
+          50,
+          75
+        ],
+        "seldom": [
+          75,
+          75
+        ],
+        "answers": [
+          {
+            "topic": "short_goal",
+            "option": 2
+          },
+          {
+            "topic": "long_goal",
+            "option": 0
+          },
+          {
+            "topic": "stated_risk",
+            "option": 2
+          },
+          {
+            "topic": "experience",
+            "option": 3
+          },
+          {
+            "topic": "deadline",
+            "option": 1
+          }
+        ],
+        "decisions": {
+          "bonus": "prepay",
+          "tip": "ignore",
+          "crash": "hold",
+          "medical": "cash",
+          "delay": "cash",
+          "boom": "rebalance"
+        },
+        "reason": null
+      },
+      "expected": {
+        "said": "high",
+        "did": "medium or high",
+        "afford": "medium",
+        "mismatch": false,
+        "limit": "afford",
+        "equity": [
+          45,
+          65
+        ],
+        "first": "loan"
+      }
+    }
+  ]
+}

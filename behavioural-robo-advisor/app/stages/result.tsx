@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { rupees } from "../../lib/money";
+import { assess, level, monthlyNeeded, PUSH_BACKS, type PushBack, pushBack, replay } from "../../lib/profile";
+import { REASONS } from "../../lib/questions";
+import type { StepInput } from "../../lib/steps";
+import type { Mix, Player, Trace } from "../../lib/types";
+import { EVENT_NAME } from "../board";
+import type { Advice } from "../use-advisor";
+import { SpendingProfile } from "./spending";
+import WorthChart from "./worth-chart";
+
+const PUSH_LIMIT = 2;
+
+export default function Result({ player, ask, log, onReason, onAgain }: { player: Player; ask: (input: StepInput) => Promise<Advice>; log: (part: string, entry: Trace) => void; onReason: (i: number) => void; onAgain: () => void }) {
+  const a = useMemo(() => assess(player), [player]);
+  const lives = useMemo(() => replay(player), [player]);
+  const waiting = a.mismatch && player.reason === null;
+  const [question, setQuestion] = useState<Advice | null>(null);
+  const [advice, setAdvice] = useState<Advice | null>(null);
+  const [pushes, setPushes] = useState<{ ask: PushBack; mix: Mix; rule: string; advice: Advice | null }[]>([]);
+  const did = useRef({ scored: false, mismatch: false, explained: false });
+
+  useEffect(() => {
+    if (!did.current.scored) {
+      did.current.scored = true;
+      log("Result", { by: "Code", text: `Said ${a.said}, did ${a.did.score}, can afford ${a.afford.score}, each out of 100.` });
+      log("Result", { by: "Rule", text: a.mismatch ? "Words and actions are more than 20 points apart, so ask why before planning." : "Words and actions are within 20 points, so go straight to the plan." });
+    }
+    if (waiting && !did.current.mismatch) {
+      did.current.mismatch = true;
+      void ask({ step: "mismatch", player }).then(setQuestion);
+    }
+    if (!waiting && !did.current.explained) {
+      did.current.explained = true;
+      for (const rule of a.rules) log("Plan", { by: "Rule", text: rule.text });
+      log("Plan", { by: "Code", text: `Set the long-term mix to ${a.mix.equity}% equity, ${a.mix.debt}% debt and ${a.mix.gold}% gold.` });
+      void ask({ step: "explain", player }).then(setAdvice);
+    }
+  }, [a, ask, log, player, waiting]);
+
+  const push = async (kind: PushBack) => {
+    const p = pushBack(player, kind);
+    log("Your push-back", { by: "Rule", text: p.rule });
+    setPushes((list) => [...list, { ask: kind, mix: p.mix, rule: p.rule, advice: null }]);
+    const reply = await ask({ step: "pushback", player, ask: kind });
+    setPushes((list) => list.map((x) => (x.ask === kind ? { ...x, advice: reply } : x)));
+  };
+
+  const headline = !a.mismatch
+    ? "Your words match your choices"
+    : a.did.score < a.said ? "You sounded braver than you played" : "You played braver than you sounded";
+  const mix = pushes.at(-1)?.mix ?? a.mix;
+  const invested = a.goals.long;
+  const needed = Math.round(monthlyNeeded(invested.target, invested.months, mix) / 100) * 100;
+  const pushing = pushes.some((p) => !p.advice);
+
+  return (
+    <section className="stage result">
+      <p className="step">Your result</p>
+      <h1 tabIndex={-1}>{headline}</h1>
+      <div className="three">
+        <Score name="What you said" score={a.said} text={`${cap(level(a.said))} risk, from your goal answers`} />
+        <Score name="What you did" score={a.did.score} rough text={`${cap(level(a.did.score))} risk, from three experiments and six decisions. The pale band is a reminder that short games are rough.`} />
+        <Score name="What this household can afford" score={a.afford.score} text={`${cap(level(a.afford.score))}: ${a.afford.months.toFixed(1)} months of spending saved, and EMIs take ${Math.round(a.afford.emiShare * 100)}% of salary`} />
+      </div>
+      <p className="patience">You also scored {a.did.patience} out of 100 for patience. It does not change the plan, because a mix should not depend on one short test.</p>
+
+      {waiting ? (
+        <div className="event" aria-live="polite">
+          {question ? (
+            <>
+              <Says advice={question} />
+              <div className="options">{REASONS.map((r, i) => <button key={r} onClick={() => { log("Result", { by: "Code", text: `Your explanation: “${r}.”` }); onReason(i); }}>{r}</button>)}</div>
+            </>
+          ) : <p className="note">Looking at where they differ</p>}
+        </div>
+      ) : (
+        <>
+          <div className="plan">
+            <h2>The plan for this household</h2>
+            <div aria-live="polite">{advice ? <Says advice={advice} /> : <p className="note">Writing the explanation</p>}</div>
+            <ol className="todo">
+              {a.emergencyGap > 0 && <li><b>Build the emergency fund first.</b> Save {rupees(a.emergencyGap)} more, to reach {a.emergencyMonths} months of spending. That takes about {Math.max(1, Math.ceil(a.emergencyGap / a.afford.spare))} months of what is left over.</li>}
+              {a.strategy.bonusToLoan > 0 && <li><b>Bring the loan down.</b> Half of each bonus goes to it until it is cleared.</li>}
+              <li><b>Keep the {a.goals.short.name.toLowerCase()} money out of equity.</b> It needs about {rupees(Math.round(a.goals.short.target / a.goals.short.months / 100) * 100)} a month in debt funds and savings.</li>
+              <li><b>Invest the rest for the long-term goal, {invested.name.toLowerCase()}.</b> The target needs about {rupees(needed)} a month at the assumed returns.{needed > a.afford.spare && ` This household has ${rupees(a.afford.spare)} left over today, so the goal depends on pay rises, or needs more time or a smaller target.`}</li>
+            </ol>
+            <MixBar mix={mix} />
+            <p className="note">New money goes to whichever part has fallen behind. If the mix still drifts more than 5 points, sell a little to bring it back.</p>
+          </div>
+
+          <div className="push">
+            <h2>Disagree?</h2>
+            {pushes.map((p) => (
+              <div key={p.ask} className="exchange" aria-live="polite">
+                <p className="you">{PUSH_BACKS[p.ask]}</p>
+                {p.advice ? <Says advice={p.advice} /> : <p className="note">Checking the rules</p>}
+              </div>
+            ))}
+            {pushes.length < PUSH_LIMIT ? (
+              <div className="options">
+                {(Object.keys(PUSH_BACKS) as PushBack[]).filter((k) => !pushes.some((p) => p.ask === k)).map((k) => <button key={k} disabled={pushing || !advice} onClick={() => void push(k)}>{PUSH_BACKS[k]}</button>)}
+              </div>
+            ) : <p className="note">That is both of your push-backs for this play.</p>}
+          </div>
+
+          <div className="replay">
+            <h2>What your decisions did</h2>
+            <WorthChart yours={lives.yours} plan={lives.plan} />
+            {lives.effects.length ? (
+              <table>
+                <caption>Each decision, compared with sticking to the plan in the same markets</caption>
+                <tbody>{lives.effects.map((e) => <tr key={e.id}><th scope="row">{EVENT_NAME[e.id]}</th><td className={e.effect < 0 ? "down" : "up"}>{e.effect < 0 ? "Cost" : "Earned"} {rupees(Math.abs(e.effect))}</td></tr>)}</tbody>
+              </table>
+            ) : <p>You stuck to the plan at every stop, so there is nothing to compare.</p>}
+            <p className="note">This is one made-up market. Luck matters: a choice that paid off here could cost you in another run, and the plan does not always win.</p>
+          </div>
+        </>
+      )}
+
+      {!waiting && (
+        <>
+          <SpendingProfile life={lives.yours} household={a.household} seed={player.seed} />
+          <div className="lending">
+            <h2>Could signals like these help lending?</h2>
+            <p>Possibly. Many people have little structured data, such as a credit history or salary slips, so a lender knows little about them. Steady spending and calm choices could add useful signals.</p>
+            <p>They need testing first. A lender would have to ask for consent, compare the signals with real repayments in a trial, and check that no group is treated unfairly. Until then, a safe use is to help people understand their own habits. Nothing here is used to judge credit.</p>
+          </div>
+          <button className="primary" onClick={onAgain}>Play again with a new household</button>
+        </>
+      )}
+    </section>
+  );
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function Says({ advice }: { advice: Advice }) {
+  return (
+    <div className="says">
+      <p>{advice.text}</p>
+      <p className="why"><b className={`by ${advice.by}`}>{advice.by}</b> {advice.why}</p>
+    </div>
+  );
+}
+
+function Score({ name, score, text, rough }: { name: string; score: number; text: string; rough?: boolean }) {
+  return (
+    <div className="score">
+      <h2>{name}</h2>
+      <strong>{score}<small> of 100</small></strong>
+      <div className="track">
+        <i style={{ width: `${score}%` }} />
+        {rough && <em style={{ left: `${Math.max(0, score - 12)}%`, right: `${Math.max(0, 88 - score)}%` }} />}
+      </div>
+      <p>{text}</p>
+    </div>
+  );
+}
+
+const PARTS = [["equity", "Broad equity index fund"], ["debt", "Debt index fund"], ["gold", "Gold fund"]] as const;
+function MixBar({ mix }: { mix: Mix }) {
+  return (
+    <div className="mix">
+      <h3>Long-term mix</h3>
+      <div className="stack" aria-hidden="true">{PARTS.map(([k]) => mix[k] > 0 && <i key={k} className={k} style={{ flexGrow: mix[k] }} />)}</div>
+      <ul>{PARTS.map(([k, label]) => <li key={k}><i className={k} />{label} <b>{mix[k]}%</b></li>)}</ul>
+    </div>
+  );
+}

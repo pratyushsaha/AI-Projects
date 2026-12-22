@@ -1,0 +1,83 @@
+/** What each AI step is told, and what is shown if the AI is unavailable. Shared by the page and the server. */
+import { rupees } from "./money";
+import { assess, level, type PushBack, PUSH_BACKS, pushBack } from "./profile";
+import { allowedTopics, QUESTIONS, REASON_QUESTION, type Topic } from "./questions";
+import type { Player } from "./types";
+
+export type StepInput = { step: "question" | "mismatch" | "explain"; player: Player } | { step: "pushback"; player: Player; ask: PushBack };
+export type StepOutput = { text: string; why: string; topic?: Topic };
+
+const chosen = (player: Player) => player.answers.map((a) => ({ about: QUESTIONS[a.topic].about, answer: QUESTIONS[a.topic].options[a.option] }));
+const CRASH = { sell: "sold everything", pause: "stopped investing for a year", hold: "changed nothing", buy: "bought more" };
+const TIP = { big: "put three months of salary into it", small: "put half a month of salary into it", ignore: "ignored it" };
+const BOOM = { all_in: "moved everything into equity", leave: "stopped rebalancing", rebalance: "kept to the plan" };
+
+export function factsFor(input: StepInput): Record<string, unknown> {
+  const { player } = input;
+  if (input.step === "question") {
+    const topics = allowedTopics(player.answers.map((a) => a.topic));
+    return { answers_so_far: chosen(player), topics_you_may_choose: topics.map((id) => ({ id, about: QUESTIONS[id].about, fixed_answer_options: QUESTIONS[id].options })) };
+  }
+  const a = assess(player);
+  const d = player.decisions;
+  const facts: Record<string, unknown> = {
+    what_they_said: { risk_level: level(a.said), answers: chosen(player) },
+    what_they_did: {
+      risk_level: level(a.did.score),
+      when_equity_crashed: CRASH[d.crash ?? "hold"],
+      when_a_friend_shared_a_hot_tip: TIP[d.tip ?? "ignore"],
+      when_markets_boomed: BOOM[d.boom ?? "rebalance"],
+      boxes_opened_out_of_100: player.boxes,
+      invested_when_seeing_every_result: `${a.did.nerves.watching}%`,
+      invested_when_seeing_every_third_result: `${a.did.nerves.away}%`,
+    },
+    simulated_household: {
+      risk_it_can_afford: level(a.afford.score),
+      salary: rupees(a.household.salary),
+      emi: rupees(a.household.emi),
+      emi_share_of_salary: `${Math.round(a.afford.emiShare * 100)}%`,
+      savings: rupees(a.household.savings),
+      months_of_spending_saved: a.afford.months.toFixed(1),
+      left_over_each_month: rupees(a.afford.spare),
+    },
+  };
+  if (input.step === "mismatch") return facts;
+  facts.plan = {
+    long_term_mix: { equity_index: `${a.mix.equity}%`, debt: `${a.mix.debt}%`, gold: `${a.mix.gold}%` },
+    short_term_goal: `${a.goals.short.name}, in debt and savings only`,
+    emergency_fund_target: `${rupees(a.emergencyTarget)} (${a.emergencyMonths} months of spending)`,
+    still_to_save_for_it: rupees(a.emergencyGap),
+    rules_applied: a.rules.map((r) => r.text),
+    what_set_the_risk_level: { afford: "what the household can afford", did: "how they behaved", said: "what they said" }[a.binding],
+  };
+  if (input.step === "pushback") {
+    const p = pushBack(player, input.ask);
+    facts.they_now_say = PUSH_BACKS[input.ask];
+    facts.what_the_rules_decided = p.rule;
+    facts.mix_after = { equity_index: `${p.mix.equity}%`, debt: `${p.mix.debt}%`, gold: `${p.mix.gold}%` };
+    Object.assign(facts, p.facts);
+  }
+  return facts;
+}
+
+/** Written by hand or built from the figures. The page labels this "Prewritten", never "AI". */
+export function prewritten(input: StepInput): StepOutput {
+  const { player } = input;
+  if (input.step === "question") {
+    const topic = allowedTopics(player.answers.map((a) => a.topic))[0];
+    return { topic, text: QUESTIONS[topic].question, why: "This is the next question in the standard order." };
+  }
+  const a = assess(player);
+  if (input.step === "mismatch") return { text: REASON_QUESTION, why: `The answers point to ${level(a.said)} risk and the choices to ${level(a.did.score)} risk.` };
+  if (input.step === "pushback") {
+    const p = pushBack(player, input.ask);
+    return { text: p.rule, why: "The rules decide what can change." };
+  }
+  const lead = {
+    afford: "The household's finances set the limit here, not your nerves.",
+    did: "Your choices in the game were more careful than your answers, so the plan leans towards them.",
+    said: "Your answers were more careful than your choices, so the plan does not push you further than you asked.",
+  }[a.binding];
+  const start = a.emergencyGap > 0 ? ` Start by saving ${rupees(a.emergencyGap)} more for emergencies.` : "";
+  return { text: `${lead}${start} After that, long-term money goes ${a.mix.equity}% to an equity index, ${a.mix.debt}% to debt and ${a.mix.gold}% to gold.`, why: "Built from the scores and rules." };
+}
