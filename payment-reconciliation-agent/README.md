@@ -35,6 +35,12 @@ flowchart LR
 
 Nothing is sent and no money moves.
 
+### Watch it work
+
+The [demo](https://ai-projects-sand-two.vercel.app/) plays these steps one by one for any gap. Open a Claude step to see its instructions, exactly what it received and what it answered. It replays a saved run, so the pacing is for reading and is not Claude's real speed.
+
+This is a fixed workflow with three AI agents, not one agent that decides for itself what to do next. Reconciliation needs the same checks every time, so a fixed order is easier to test and audit.
+
 ## The rules
 
 A gap goes to a person if any of these is true:
@@ -105,7 +111,8 @@ If the data changes, the page ignores old runs until you record a new one.
 | Path | What it holds |
 |---|---|
 | `lib/reconcile.ts` | Matching and arithmetic |
-| `lib/agents.ts` | The three AI steps and their prompts |
+| `lib/agents.ts` | The three AI steps |
+| `lib/prompts.ts` | What each AI step is told and what it receives |
 | `lib/rules.ts` | The rules that overrule the AI |
 | `lib/standins.ts` | The keyword baseline and the reckless AI |
 | `data/` | The made-up files, documents and answer key |

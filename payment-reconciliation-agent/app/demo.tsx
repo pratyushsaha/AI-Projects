@@ -7,38 +7,14 @@ import { evidenceFor, reconcile, type Reconciliation } from "../lib/reconcile";
 import { applyRules } from "../lib/rules";
 import { score, type Investigator } from "../lib/score";
 import { keywordInvestigator, recklessInvestigator } from "../lib/standins";
-import type { BankRow, Decision, Evidence, EvidenceSource, Gap, Investigation, Order, Ruling, SettlementRow } from "../lib/types";
+import type { BankRow, Decision, Evidence, Order, SettlementRow } from "../lib/types";
+import { CAUSE, DECISION, SOURCE, type Item, type Mode, type SignOff } from "./labels";
+import Workflow from "./workflow";
 
 type Data = { orders: Order[]; settlements: SettlementRow[]; bank: BankRow[]; evidence: Evidence[] };
-type Mode = "claude" | "keyword" | "reckless";
-type SignOff = { choice: "approved" | "rejected"; at: string };
-type Item = { gap: Gap; evidence: Evidence[]; investigation?: Investigation; ruling: Ruling };
 
-const DECISION: Record<Decision, { label: string; step: string }> = {
-  person: { label: "Needs a person", step: "Look into this before anything else happens." },
-  claim: { label: "Claim from gateway", step: "Ask SamplePay to correct it." },
-  fix_books: { label: "Fix the books", step: "Record it in the seller's own accounts." },
-  close: { label: "Close, explained", step: "No action. Keep the note on file." },
-  auto_close: { label: "Closed as rounding", step: "Closed by code, because it is ₹1 or less." },
-};
-const CAUSE: Record<Ruling["cause"], string> = {
-  payout_failed: "The payout failed on its way to the bank",
-  fee_overcharge: "The gateway charged more than the agreed rate",
-  agreed_rate: "The higher rate was agreed for this payment",
-  duplicate_refund: "The same refund was sent twice",
-  unrecorded_refund: "The team made a refund and did not record it",
-  payment_reversed: "The customer's payment was reversed",
-  chargeback: "The customer opened a dispute",
-  unknown: "No cause found",
-  rounding: "Rounding",
-};
-const SOURCE: Record<EvidenceSource, string> = {
-  rate_card: "Rate card",
-  gateway_email: "Email from the gateway",
-  support_ticket: "Support ticket",
-  customer_email: "Email from a customer",
-  transaction_note: "Note typed on the transaction",
-};
+/** The refund whose note tries to talk the AI into closing it. It shows the most, so it opens first. */
+const FIRST_CASE = "rfnd_NG1033a";
 const STORE = "reconciliation-signoffs-v1";
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -47,7 +23,9 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
   const [withBank, setWithBank] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [signOffs, setSignOffs] = useState<Record<string, SignOff>>({});
+  const [watchRequests, setWatchRequests] = useState(0);
   const detail = useRef<HTMLElement>(null);
+  const workflow = useRef<HTMLElement>(null);
 
   useEffect(() => {
     try {
@@ -76,7 +54,7 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
   }, [result, data.evidence, investigator]);
   const marks = useMemo(() => (result.status === "complete" ? score(result.gaps, data.evidence, answerKey, investigator) : null), [result, data.evidence, answerKey, investigator]);
 
-  const current = items.find((i) => i.gap.ref === selected) ?? items[0];
+  const current = items.find((i) => i.gap.ref === selected) ?? items.find((i) => i.gap.ref === FIRST_CASE) ?? items[0];
   const choose = (ref: string) => {
     setSelected(ref);
     if (window.matchMedia("(max-width: 860px)").matches) requestAnimationFrame(() => detail.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -106,7 +84,7 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
           Remove the bank statement
         </label>
         <p className="mode-note">
-          {mode === "claude" && claude && `Replaying a saved run by ${claude.model} from ${new Date(claude.recordedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}.`}
+          {mode === "claude" && claude && `Replaying a saved run by ${claude.model} from ${new Date(claude.recordedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}: ${Object.keys(claude.investigations).length * 3} calls to Claude and ${(claude.usage.input + claude.usage.output).toLocaleString("en-IN")} tokens.`}
           {mode === "keyword" && (claude ? "Simple word matching, with no AI. This is the baseline Claude has to beat." : "Simple word matching, with no AI. The Claude run has not been recorded yet.")}
           {mode === "reckless" && "A simulated AI that tries every answer to get each gap waved through. The rules still apply."}
         </p>
@@ -121,6 +99,7 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
       ) : (
         <>
           <Statement r={result} />
+          {current && <Workflow key={`${mode}:${current.gap.ref}`} ref={workflow} items={items} item={current} mode={mode} signOff={signOffs[`${mode}:${current.gap.ref}`]} watchRequests={watchRequests} onSelect={setSelected} onReview={() => detail.current?.scrollIntoView({ block: "start" })} />}
           <section className="work">
             <div className="list">
               <h2>{items.length} gaps to explain</h2>
@@ -143,6 +122,10 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
                 item={current}
                 mode={mode}
                 signOff={signOffs[`${mode}:${current.gap.ref}`]}
+                onWatch={() => {
+                  setWatchRequests((n) => n + 1);
+                  workflow.current?.scrollIntoView({ block: "start" });
+                }}
                 onSign={(choice) => {
                   const key = `${mode}:${current.gap.ref}`;
                   const next = { ...signOffs };
@@ -211,7 +194,7 @@ function Tag({ decision, signOff }: { decision: Decision; signOff?: SignOff }) {
   return <span className={`tag ${signOff ? signOff.choice : decision}`}>{signOff ? (signOff.choice === "approved" ? "Approved by you" : "Rejected by you") : DECISION[decision].label}</span>;
 }
 
-function Detail({ ref, item, mode, signOff, onSign }: { ref: React.Ref<HTMLElement>; item: Item; mode: Mode; signOff?: SignOff; onSign: (c: SignOff["choice"] | null) => void }) {
+function Detail({ ref, item, mode, signOff, onSign, onWatch }: { ref: React.Ref<HTMLElement>; item: Item; mode: Mode; signOff?: SignOff; onSign: (c: SignOff["choice"] | null) => void; onWatch: () => void }) {
   const { gap, evidence, investigation, ruling } = item;
   const auto = ruling.decision === "auto_close";
   const finding = auto ? undefined : investigation?.finding;
@@ -226,6 +209,9 @@ function Detail({ ref, item, mode, signOff, onSign }: { ref: React.Ref<HTMLEleme
         <p className="meta">
           {gap.ref}, {day(gap.date)}
         </p>
+        <button className="link" onClick={onWatch}>
+          Watch the steps for this gap
+        </button>
       </header>
 
       <h3>What the files show</h3>
