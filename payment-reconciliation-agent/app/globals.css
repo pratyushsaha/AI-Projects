@@ -46,27 +46,51 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 
 .flow { margin-top: 40px; scroll-margin-top: 16px; }
 .flow-top { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-bottom: 16px; }
-.flow-top > button { min-width: 148px; }
 .flow-top > div { flex: 1 1 340px; }
 .flow-top p, .flow-note { color: var(--soft); font-size: 0.9375rem; }
 .flow-top label { display: grid; gap: 4px; font-size: 0.875rem; color: var(--soft); min-width: 0; flex: 0 1 320px; }
 select { font: inherit; font-size: 1rem; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; min-height: 44px; padding: 0 10px; width: 100%; text-overflow: ellipsis; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.steps button { display: grid; grid-template-rows: auto auto 1fr; gap: 4px; width: 100%; height: 100%; min-height: 136px; text-align: left; padding: 12px; border-width: 2px; line-height: 1.3; }
-.steps .ai button { border-color: var(--accent); }
-.kind { font-size: 0.8125rem; color: var(--soft); }
-.ai .kind { color: var(--accent); font-weight: 600; }
-.step-name { font-weight: 600; }
-.outcome { font-size: 0.875rem; color: var(--soft); align-self: end; }
-.steps button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.steps button[aria-pressed="true"] span { color: inherit; }
-.steps .waiting button, .steps .skipped button { border-style: dashed; }
-.steps .waiting button { background: none; }
-.steps .skipped .step-name { font-weight: 400; color: var(--soft); }
-.steps .working .outcome::after, .doing::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(1) infinite; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 16px; font-size: 0.875rem; color: var(--soft); }
+.legend li, .kind { display: flex; align-items: center; gap: 6px; }
+.legend svg, .kind svg { width: 16px; height: 16px; }
+.legend .ai, .kind.ai { color: var(--accent); font-weight: 600; }
+
+/* The tree fills the left column, and the open stage stays in view on the right. */
+.board { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: repeat(var(--rows), auto) 1fr; column-gap: 32px; row-gap: 30px; }
+.tree-row { grid-column: 1; grid-row: var(--row); display: flex; justify-content: center; align-items: stretch; gap: 10px; position: relative; }
+.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-linejoin: round; }
+.lines path { stroke: var(--line); stroke-width: 2; }
+.lines .waiting, .lines .unused { stroke-dasharray: 4 5; }
+.lines .done { stroke: var(--accent); stroke-width: 2.5; }
+.leaf { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; font-size: 0.875rem; line-height: 1.3; }
+.leaf svg, .stage svg { flex: none; width: 18px; height: 18px; }
+.leaf.done { border-color: var(--accent); font-weight: 600; }
+.leaf.waiting, .leaf.unused { border-style: dashed; color: var(--soft); background: var(--bg); }
+.stage { display: flex; align-items: center; gap: 12px; width: min(300px, 100%); padding: 10px 14px; border-width: 2px; text-align: left; line-height: 1.3; scroll-margin: 60px; }
+.stage svg { width: 24px; height: 24px; }
+.stage strong, .stage small { display: block; }
+.stage strong { font-weight: 600; }
+.stage small { font-size: 0.875rem; color: var(--soft); }
+.stage.ai svg { color: var(--accent); }
+.stage.done { border-color: var(--accent); }
+.stage.waiting { border-style: dashed; background: var(--bg); }
+.stage[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.stage[aria-current] small, .stage[aria-current] svg { color: inherit; }
+.stage.working small::after, .doing::after { content: ""; display: inline-block; width: 1.2em; animation: dots 1.1s steps(1) infinite; }
 @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
-.step-panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; padding: 20px 24px; min-height: 260px; display: grid; gap: 12px; align-content: start; justify-items: start; }
-.step-panel > details, .answer { width: 100%; min-width: 0; }
+
+.step-panel { grid-column: 2; grid-row: 1 / -1; align-self: start; position: sticky; top: 16px; max-height: calc(100vh - 32px); min-width: 0; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.panel-body { overflow-y: auto; padding: 20px 24px; min-height: 0; }
+.panel-body header { display: flex; align-items: center; gap: 14px; }
+.panel-body header > svg { flex: none; width: 34px; height: 34px; }
+.panel-body h3 { font-size: 1.375rem; line-height: 1.2; }
+.kind { font-size: 0.875rem; color: var(--soft); }
+h4 { margin: 18px 0 4px; font-size: 0.9375rem; }
+.panel-body > details { margin-top: 12px; }
+.step-panel footer { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--line); }
+.step-panel footer button { display: inline-flex; align-items: center; gap: 8px; }
+.step-panel footer svg { flex: none; width: 18px; height: 18px; }
+button:disabled { opacity: 0.55; cursor: default; }
 .answer { display: grid; gap: 10px; max-width: 76ch; }
 .answer ul { padding-left: 20px; list-style: disc; }
 .answer .pre { white-space: pre-line; overflow-wrap: anywhere; }
@@ -139,16 +163,17 @@ details figure { margin-top: 8px; }
   .missing { border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
   .detail { position: static; padding: 16px; }
   .controls legend { float: none; }
-  /* The open step's panel sits directly under its button. */
-  .flow-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .steps { display: contents; }
-  .steps li, .step-panel { order: var(--order); }
-  .step-panel { margin-top: 0; min-height: 0; }
-  .steps button { min-height: 0; grid-template: auto auto / 1fr auto; gap: 2px 12px; }
-  .steps .step-name { grid-area: 1 / 1; }
-  .steps .kind { grid-area: 1 / 2; }
-  .steps .outcome { grid-area: 2 / 1 / 3 / 3; }
+  /* The open stage's panel sits directly under it in the tree. */
+  .board { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 26px; }
+  .next-name { display: none; }
+  .tree-row, .step-panel { grid-column: 1; grid-row: auto; order: var(--order); }
+  .tree-row { gap: 6px; }
+  .leaf { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 0.8125rem; text-align: center; overflow-wrap: anywhere; }
+  .tree-row:has(.stage) .leaf { flex: 0 1 112px; }
+  .stage { width: auto; flex: 0 1 290px; }
+  .step-panel { position: relative; top: auto; max-height: none; }
+  .panel-body { padding: 16px; }
+  .step-panel footer { padding: 12px 16px; position: sticky; bottom: 0; background: var(--card); border-radius: 0 0 10px 10px; }
   .flow-top label { flex-basis: 100%; }
-  .step-panel { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; animation: none !important; } }

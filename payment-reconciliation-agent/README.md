@@ -37,7 +37,9 @@ Nothing is sent and no money moves.
 
 ### Watch it work
 
-The [demo](https://ai-projects-sand-two.vercel.app/) plays these steps one by one for any gap. Open a Claude step to see its instructions, exactly what it received and what it answered. It replays a saved run, so the pacing is for reading and is not Claude's real speed.
+The [demo](https://ai-projects-sand-two.vercel.app/) shows the path of any gap as a tree, from the raw files to your decision. Press Continue to move through it one stage at a time. Each stage explains what it does, why it is there and what happened. The Claude stages also show their instructions and exactly what they received.
+
+The page replays a saved run, so no AI runs when you open it.
 
 This is a fixed workflow with three AI agents, not one agent that decides for itself what to do next. Reconciliation needs the same checks every time, so a fixed order is easier to test and audit.
 

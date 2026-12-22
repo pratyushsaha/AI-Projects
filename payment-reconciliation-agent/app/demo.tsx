@@ -39,10 +39,14 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
     } catch {}
   };
 
-  const investigator: Investigator = useMemo(
-    () => (mode === "claude" ? (g) => claude?.investigations[g.ref] : mode === "keyword" ? keywordInvestigator : recklessInvestigator),
-    [mode, claude],
-  );
+  const sign = (ref: string, choice: SignOff["choice"] | null) => {
+    const next = { ...signOffs };
+    if (choice) next[`${mode}:${ref}`] = { choice, at: new Date().toISOString() };
+    else delete next[`${mode}:${ref}`];
+    save(next);
+  };
+
+  const investigator: Investigator = useMemo(() => (mode === "claude" ? (g) => claude?.investigations[g.ref] : mode === "keyword" ? keywordInvestigator : recklessInvestigator), [mode, claude]);
   const result = useMemo(() => reconcile({ ...data, bank: withBank ? data.bank : undefined }), [data, withBank]);
   const items: Item[] = useMemo(() => {
     if (result.status !== "complete") return [];
@@ -65,9 +69,7 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
       <header className="top">
         <div>
           <h1>Where did the money go?</h1>
-          <p>
-            Neelgarh Home sold online from 2 to 13 November 2026 and was paid through SamplePay. This page compares its orders, the gateway&apos;s report and the bank statement, then explains each gap.
-          </p>
+          <p>Neelgarh Home sold online from 2 to 13 November 2026 and was paid through SamplePay. This page compares its orders, the gateway&apos;s report and the bank statement, then explains each gap.</p>
         </div>
         <p className="fiction">Both companies and all figures are made up.</p>
       </header>
@@ -84,7 +86,9 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
           Remove the bank statement
         </label>
         <p className="mode-note">
-          {mode === "claude" && claude && `Replaying a saved run by ${claude.model} from ${new Date(claude.recordedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}: ${Object.keys(claude.investigations).length * 3} calls to Claude and ${(claude.usage.input + claude.usage.output).toLocaleString("en-IN")} tokens.`}
+          {mode === "claude" &&
+            claude &&
+            `Replaying a saved run by ${claude.model} from ${new Date(claude.recordedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}: ${Object.keys(claude.investigations).length * 3} calls to Claude and ${(claude.usage.input + claude.usage.output).toLocaleString("en-IN")} tokens.`}
           {mode === "keyword" && (claude ? "Simple word matching, with no AI. This is the baseline Claude has to beat." : "Simple word matching, with no AI. The Claude run has not been recorded yet.")}
           {mode === "reckless" && "A simulated AI that tries every answer to get each gap waved through. The rules still apply."}
         </p>
@@ -99,7 +103,18 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
       ) : (
         <>
           <Statement r={result} />
-          {current && <Workflow key={`${mode}:${current.gap.ref}`} ref={workflow} items={items} item={current} mode={mode} signOff={signOffs[`${mode}:${current.gap.ref}`]} watchRequests={watchRequests} onSelect={setSelected} onReview={() => detail.current?.scrollIntoView({ block: "start" })} />}
+          {current && (
+            <Workflow
+              key={`${mode}:${current.gap.ref}:${watchRequests}`}
+              ref={workflow}
+              items={items}
+              item={current}
+              mode={mode}
+              signOff={signOffs[`${mode}:${current.gap.ref}`]}
+              onSelect={setSelected}
+              onSign={(choice) => sign(current.gap.ref, choice)}
+            />
+          )}
           <section className="work">
             <div className="list">
               <h2>{items.length} gaps to explain</h2>
@@ -126,13 +141,7 @@ export default function Demo({ data, answerKey, claude }: { data: Data; answerKe
                   setWatchRequests((n) => n + 1);
                   workflow.current?.scrollIntoView({ block: "start" });
                 }}
-                onSign={(choice) => {
-                  const key = `${mode}:${current.gap.ref}`;
-                  const next = { ...signOffs };
-                  if (choice) next[key] = { choice, at: new Date().toISOString() };
-                  else delete next[key];
-                  save(next);
-                }}
+                onSign={(choice) => sign(current.gap.ref, choice)}
               />
             )}
           </section>
