@@ -2,6 +2,8 @@
 
 A payment gateway pays an online seller in lump sums, after taking fees, tax and refunds. When the bank balance looks wrong, someone in finance has to work out why. This project finds each gap, looks for the cause in emails and support tickets, and suggests the next step for a person to approve.
 
+**[Try the live demo](https://ai-projects-sand-two.vercel.app/)**
+
 **Status:** the matching, rules, tests and demo page work. The AI steps are written, but no Claude run has been recorded yet, so there is no AI score to report.
 
 All companies, orders, emails and figures are made up.
