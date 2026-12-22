@@ -1,5 +1,5 @@
 import { percent, rupees } from "./money";
-import type { Cause, Decision, Evidence, EvidenceSource, Gap, GapType, Investigation, Ruling } from "./types";
+import type { Cause, Decision, Evidence, EvidenceSource, Finding, Gap, GapType, Investigation, Ruling } from "./types";
 
 export const ROUNDING_LIMIT = 100; // ₹1, in paise
 export const PERSON_LIMIT = 1_000_000; // ₹10,000, in paise
@@ -81,6 +81,10 @@ export function applyRules(gap: Gap, investigation: Investigation | undefined, e
 
   return { decision: reasons.length ? "person" : DECISION_FOR[finding.cause], cause: finding.cause, reasons };
 }
+
+/** The rules applied to the finding alone, before a draft exists. This picks who the draft is for. */
+export const rulingBeforeDraft = (gap: Gap, finding: Finding, evidence: Evidence[]) =>
+  applyRules(gap, { finding, draft: { subject: "", body: "" }, check: { passes: true, problems: [] } }, evidence);
 
 /** Finds rupee amounts in a draft that code did not calculate. */
 export function unknownFigures(gap: Gap, body: string): string[] {
