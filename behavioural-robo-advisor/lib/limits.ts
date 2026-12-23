@@ -1,7 +1,7 @@
 /** Keeps the public page from running up a bill. With no store connected, live AI stays off. */
 import { randomUUID } from "node:crypto";
 
-export const PLAYS_PER_DAY = 20;
+export const PLAYS_PER_DAY = 50;
 /** Two questions, three sets of insights, one mismatch question, one explanation, three answers and two push-backs, with two to spare. */
 export const CALLS_PER_PLAY = 14;
 const PLAY_SECONDS = 60 * 60;

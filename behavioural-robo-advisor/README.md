@@ -157,9 +157,9 @@ Nothing in this project is used to judge credit.
 
 - Choices stay in the browser tab and disappear when it closes. There is no typing and no login.
 - For live AI replies, choices and scores go to Anthropic's API, and the first screen says so.
-- Live AI is limited to 20 plays a day and 14 replies a play. After that, visitors see insights and answers written by rules from their own figures, labelled "Worked out from your numbers".
+- Live AI is limited to 50 plays a day and 14 replies a play. After that, visitors see insights and answers written by rules from their own figures, labelled "Worked out from your numbers".
 - If the store that counts plays is not connected, live AI stays off.
-- It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The estimate is $4 to $8 a month if every play is used. This has not been measured yet.
+- It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The estimate is $10 to $20 a month if every play is used. This has not been measured yet.
 - There is no limit per visitor, so one person could use up a day's plays.
 
 ## Limits

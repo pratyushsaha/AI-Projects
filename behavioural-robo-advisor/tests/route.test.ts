@@ -27,7 +27,7 @@ const player = inputOf(players[0]);
 const playId = "7f0f8f0e-6a0b-4a57-9f0a-0d9d2b3b9c11";
 
 describe("the daily limit", () => {
-  it("allows 20 plays a day and starts again the next day", async () => {
+  it("allows 50 plays a day and starts again the next day", async () => {
     const store = fakeStore();
     const today = new Date("2026-12-22T10:00:00Z");
     for (let i = 0; i < PLAYS_PER_DAY; i++) expect(await startPlay(store, today)).not.toBeNull();
