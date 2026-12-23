@@ -5,13 +5,14 @@ import { assess, PUSH_BACKS, type PushBack, pushBack, replay } from "../lib/prof
 import { estimate, LAKH } from "../lib/goals";
 import { makeHousehold } from "../lib/household";
 import { chances, expected, FRONTIER, mixForScore, volatility } from "../lib/portfolio";
-import { allowedTopics, followUps, optionsOf, PICKS, POOL, QUESTIONS, type Topic } from "../lib/questions";
+import { type Proposal, settle } from "../lib/listen";
+import { allowedTopics, followUps, pathFor, optionsOf, PICKS, POOL, QUESTIONS, type Topic } from "../lib/questions";
 import { signalsFor, UNEVEN } from "../lib/signals";
 import { inputOf, mark, players } from "../lib/score";
 import { MONTHS } from "../lib/simulate";
 import { habitsAfter, splitSpending } from "../lib/spending";
-import { factsFor, prewritten } from "../lib/steps";
-import type { Player } from "../lib/types";
+import { factsFor, kindByKeywords, prewritten } from "../lib/steps";
+import { type Player, PlayerSchema } from "../lib/types";
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const inputs = players.map(inputOf);
@@ -89,8 +90,57 @@ describe("the questions", () => {
     }
     expect(PICKS).toBe(2);
   });
-  it("never asks for a private fact outright", () => {
-    for (const q of Object.values(QUESTIONS)) expect(q.question).not.toMatch(/salary|income|earn|savings|how much do you|your age|debt/i);
+  it("never asks for a private fact outright, or gives away what an answer means", () => {
+    for (const q of Object.values(QUESTIONS)) {
+      expect(q.question).not.toMatch(/salary|income|earn|savings|how much do you|your age|debt/i);
+      if (q.chapter === "you") for (const o of q.options) expect(o.label).not.toMatch(/salary|office|delivery|shop|city|town|saving|income|half|month/i);
+    }
+  });
+});
+
+describe("goals in someone's own words", () => {
+  const none: Proposal = { goal: null, guests: null, months_away: null, share_they_pay: null, cost_stated: null, clues: [] };
+  it("keeps exact figures and picks the nearest scene for each", () => {
+    const heard = settle("short", { ...none, goal: 0, guests: 200, months_away: 12, share_they_pay: 50 })!;
+    expect(heard.details).toEqual({ guests: 200, months: 12, share: 50 });
+    expect(heard.answers).toEqual([{ topic: "short_goal", option: 0 }, { topic: "wedding_guests", option: 1 }, { topic: "wedding_share", option: 2 }]);
+    const wide = estimate("short", heard.answers, 0, 0);
+    const exact = estimate("short", heard.answers, 0, 0, { short: heard.details, long: {} });
+    expect(exact.months).toBe(12);
+    expect(exact.high / exact.low).toBeLessThan(wide.high / wide.low);
+  });
+  it("cuts a stated total down to the part they pay, and then asks nothing more", () => {
+    const heard = settle("long", { ...none, goal: 0, cost_stated: 40 * LAKH, share_they_pay: 25 })!;
+    expect(heard.details.budget).toBe(10 * LAKH);
+    expect(pathFor(heard.answers, [], { long: "part" }).long).toEqual(["long_goal"]);
+    expect(estimate("long", heard.answers, 0, 0, { short: {}, long: heard.details }).today).toBe(10 * LAKH);
+  });
+  it("asks only who pays when the full price is all they gave", () => {
+    const heard = settle("long", { ...none, goal: 0, cost_stated: 40 * LAKH })!;
+    expect(heard.details).toEqual({ price: 40 * LAKH });
+    expect(pathFor(heard.answers, [], { long: "price" }).long).toEqual(["long_goal", "home_money"]);
+    const details = { short: {}, long: heard.details };
+    expect(estimate("long", [...heard.answers, { topic: "home_money", option: 0 }], 0, 0, details).today / LAKH).toBeCloseTo(10.8, 0);
+    expect(estimate("long", heard.answers, 0, 0, details).high).toBeGreaterThan(40 * LAKH);
+  });
+  it("drops or adjusts anything outside the limits, and always gives a valid player", () => {
+    const odd = [-5, 0, 1, 19.6, 5_000, 1e12, Number.NaN, Number.POSITIVE_INFINITY];
+    for (const which of ["short", "long"] as const)
+      for (const n of odd)
+        for (const goal of [-1, 0, 1, 2, 3, 9]) {
+          const heard = settle(which, { goal, guests: n, months_away: n, share_they_pay: n, cost_stated: n, clues: [{ topic: "stated_risk", option: 3 }, { topic: "bike_use", option: 99 }, { topic: "nonsense", option: 0 }] });
+          if (!heard) continue;
+          expect(PlayerSchema.safeParse({ ...inputs[0], answers: heard.answers, details: { short: {}, long: {}, [which]: heard.details } }).success).toBe(true);
+          expect(heard.answers.some((a) => a.topic === "stated_risk")).toBe(false);
+        }
+    expect(settle("short", none)).toBeNull();
+  });
+  it("sorts typed push-backs by keyword when the AI is off, and never lets one past the limits", () => {
+    expect(kindByKeywords("My friend doubled his money in crypto, why can't I?")).toBe("other_assets");
+    expect(kindByKeywords("mujhe dar lag raha hai")).toBe("less_risk");
+    expect(kindByKeywords("I want to die")).toBe("distress");
+    expect(kindByKeywords("hello")).toBeNull();
+    for (const player of inputs) expect(prewritten({ step: "reply", player, text: "100% equity!" }).text).toBe(pushBack(player, "all_equity").rule);
   });
 });
 

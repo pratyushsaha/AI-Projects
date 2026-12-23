@@ -34,7 +34,7 @@ export default function Nerves({ seed, onDone }: { seed: number; onDone: (often:
   return (
     <section className="stage two">
       <div>
-        <p className="step">Experiment 3 of 3: nerves</p>
+        <p className="step">Experiment 3 of 3</p>
         <h1 tabIndex={-1}>{second ? "Now look less often" : "How much would you invest?"}</h1>
         <p>
           {second ? "The odds are the same, but you now choose for three turns at once and see only the combined result." : `Each turn you get ${rupees(STAKE)} of pretend money. Whatever you invest has an even chance of gaining ${pct(UP)} or losing ${pct(DOWN)}. You see the result every turn.`}

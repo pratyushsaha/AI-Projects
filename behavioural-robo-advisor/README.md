@@ -10,11 +10,11 @@ It takes about 8 minutes. It is for learning, and is not financial advice or a p
 
 ## What you do
 
-1. **Build a street that looks like your life.** Four small scenes, such as "Which phone looks most like yours?", stand in for questions about salary, savings and family. The street behind them changes with each answer. The game guesses a monthly budget, and you can correct it with a slider.
-2. **Pick two goals.** Follow-up scenes narrow the cost. A wedding starts at ₹20,000 to ₹1.3 crore in a mid-sized city, and three answers bring it to a range such as ₹12 lakh to ₹28 lakh.
+1. **Build a street that looks like your life.** Four small scenes, such as "Which phone looks most like yours?", stand in for questions about salary, savings and family. Nothing says what a scene is for until the section ends. Then the game shows what it read into each answer, and you can change any of it.
+2. **Pick two goals, by tapping or in your own words.** "My sister's wedding is next year, around 200 people, and Papa is covering half" works, and so does Hinglish. You confirm what was understood before it is used. Follow-up scenes narrow the cost. A wedding starts at ₹20,000 to ₹1.3 crore in a mid-sized city, and three answers bring it to a range such as ₹12 lakh to ₹28 lakh.
 3. **Three experiments, as yourself.** Open boxes before a bomb, choose between money now and more later, and invest with and without seeing every result. Three quick scenes follow. AI picks and words the last two.
 4. **Ten years on a snakes and ladders board.** The game stops six times, for things like a crash, a hot tip or late pay.
-5. **Result.** What you said, what you did, what the household can afford, a passive plan, the chance of reaching each goal, and what each decision cost or earned.
+5. **Result.** Push back on the plan by tapping or typing. The page shows what you said, what you did, what the household can afford, a passive plan, the chance of reaching each goal, and what each decision cost or earned.
 
 You can go back and change any answer. Only the experiments stay as first played, because a second try would not show your instinct. A panel called "Behind the scenes" labels every step **AI**, **Code** or **Rule**.
 
@@ -39,6 +39,8 @@ flowchart LR
 |---|---|---|
 | Scores, fund mix, simulation, rebalancing | Code | It has to be exact and repeatable. |
 | Which question comes next, and its wording | AI | The useful question depends on what you just said. |
+| Reading a goal in your own words | AI, then code | The AI fills in a small form. Code checks every field, and you confirm it. |
+| Sorting typed push-backs | AI, then rules | The AI decides what kind of message it is. The rules decide what that changes. |
 | Asking about a mismatch, explaining, answering push-back | AI | It has to respond to your own choices. |
 | Limits | Rules | The AI cannot talk its way past them. |
 
@@ -51,6 +53,7 @@ The rules:
 5. Only broad fund types: equity index, debt and gold. No product names.
 6. New money goes to whichever part has fallen behind. Selling to rebalance comes last, after a drift of more than 5 points.
 7. AI text is rejected if it uses a figure that is not in the facts, promises a result or names a real product. Numbers written as words are not caught.
+8. Typed messages about anything other than the plan get a fixed reply, and so do messages that suggest someone is in distress, which point to a helpline.
 
 ## The maths
 
@@ -119,7 +122,9 @@ The expected results for eight made-up players were written before this version'
 
 **How far to trust it:** the players, rules and expected results have the same author, and eight is a small number. The expected results were rewritten for this version by someone who had seen how the first one scored, and the accepted equity ranges are 25 to 35 points wide. The questionnaire-only version never sees savings or loans, so it was always going to struggle on the first step. This shows that the design works, not that it would suit real investors.
 
-**The AI's writing has not been scored yet.** `npm run evaluate:ai` records its replies for these players.
+**Reading people's own words.** [`data/messages.json`](data/messages.json) holds 20 made-up messages in English, Hinglish and Hindi, with what a careful reader should take from each. A simple keyword reader gets 11 fully right. It fails on things like "papa 70% denge" (Papa will pay 70%, so you pay 30%) and numbers written as words. That gap is the reason to use AI here. The messages and the keyword reader have the same author, so treat this as a starting point.
+
+**The AI has not been scored yet,** on these messages or on its writing. `npm run evaluate:ai` does both.
 
 ## Spending data
 
@@ -150,11 +155,12 @@ Nothing in this project is used to judge credit.
 
 ## Privacy and cost
 
-- Choices stay in the browser tab and disappear when it closes. There is no typing and no login.
+- Choices stay in the browser tab and disappear when it closes. There is no login.
+- Typing is optional. Typed words are sent to Anthropic's API when live AI is on, and the game does not save or log them. The page asks people to leave out names.
 - For live AI replies, choices and scores go to Anthropic's API, and the first screen says so.
-- Live AI is limited to 20 plays a day and 7 replies a play. After that, visitors see prewritten text, labelled as such.
+- Live AI is limited to 20 plays a day and 10 replies a play. After that, visitors see prewritten text, labelled as such, and typed words are only matched by keyword.
 - If the store that counts plays is not connected, live AI stays off.
-- It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The estimate is less than $3 a month even if every play is used. This has not been measured yet.
+- It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The estimate is $3 to $5 a month if every play is used. This has not been measured yet.
 - There is no limit per visitor, so one person could use up a day's plays.
 
 ## Limits
@@ -182,7 +188,7 @@ Add `?seed=42` to the address to replay the same household and markets.
 
 **To turn on live AI,** copy `.env.example` to `.env.local` and fill in the API key and an Upstash Redis store. On Vercel, set `ANTHROPIC_API_KEY` and connect an Upstash Redis store to the project.
 
-**To check the AI's writing,** add only the API key and run `npm run evaluate:ai`. It makes about 35 calls and costs a few cents.
+**To check the AI's writing,** add only the API key and run `npm run evaluate:ai`. It makes about 65 calls and costs a few cents.
 
 ## Where things are
 
@@ -196,6 +202,7 @@ Add `?seed=42` to the address to replay the same household and markets.
 | `lib/profile.ts` | Scores, rules and the plan |
 | `lib/simulate.ts` | The ten years, month by month |
 | `lib/spending.ts` | Spending categories and confidence |
+| `lib/listen.ts` | The rules for goals in people's own words |
 | `lib/advisor.ts` | The AI steps and their prompts |
 | `lib/figures.ts` | The check on AI writing |
 | `lib/limits.ts` | The daily limit |

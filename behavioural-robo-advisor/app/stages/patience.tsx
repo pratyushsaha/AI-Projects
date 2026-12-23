@@ -14,7 +14,7 @@ export default function Patience({ onDone }: { onDone: (choices: boolean[]) => v
   };
   return (
     <section className="stage">
-      <p className="step">Experiment 2 of 3: patience</p>
+      <p className="step">Experiment 2 of 3</p>
       <h1 tabIndex={-1}>Now, or more later?</h1>
       <p>Imagine both are certain, and prices stay the same. Which would you take?</p>
       <div className="versus">

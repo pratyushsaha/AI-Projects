@@ -39,6 +39,6 @@ export function makeHousehold({ seed, answers, nudges }: Pick<Player, "seed" | "
   return { income, emi, loan, swing, work, bonusMonths: bonus, expenses: roundTo(Math.min(income * share, income * 0.97 - emi), 500), savings: roundTo(income * [4, 1.5, 0.4, 0.1][battery], 500) };
 }
 
-export function makeGoals(household: Household, { answers, nudges }: Pick<Player, "answers" | "nudges">) {
-  return { short: estimate("short", answers, nudges.short, household.expenses), long: estimate("long", answers, nudges.long, household.expenses) };
+export function makeGoals(household: Household, { answers, nudges, details }: Pick<Player, "answers" | "nudges" | "details">) {
+  return { short: estimate("short", answers, nudges.short, household.expenses, details), long: estimate("long", answers, nudges.long, household.expenses, details) };
 }

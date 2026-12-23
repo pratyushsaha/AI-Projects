@@ -23,7 +23,7 @@ export default function Boxes({ seed, onDone }: { seed: number; onDone: (boxes: 
   return (
     <section className="stage two">
       <div>
-        <p className="step">Experiment 1 of 3: risk</p>
+        <p className="step">Experiment 1 of 3</p>
         <h1 tabIndex={-1}>Stop before the bomb</h1>
         <p>Boxes open one by one, and each adds {rupees(PER_BOX)} of pretend money. One of the 100 hides a bomb. You only find out where it was after you stop. If you opened it, you lose everything.</p>
         {phase === "ready" && (
