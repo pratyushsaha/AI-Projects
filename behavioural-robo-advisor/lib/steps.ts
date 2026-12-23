@@ -4,10 +4,30 @@ import { assess, goalChances, level, oddsText, type PushBack, PUSH_BACKS, pushBa
 import { allowedTopics, optionsOf, QUESTIONS, REASON_QUESTION, type Topic } from "./questions";
 import type { Player } from "./types";
 
-export type StepInput = { step: "question" | "mismatch" | "explain"; player: Player } | { step: "pushback"; player: Player; ask: PushBack };
-export type StepOutput = { text: string; why: string; topic?: Topic };
+export type StepInput = { step: "question" | "mismatch" | "explain"; player: Player } | { step: "pushback"; player: Player; ask: PushBack } | { step: "reply"; player: Player; text: string };
+export type StepOutput = { text: string; why: string; topic?: Topic; kind?: Kind };
 
-const chosen = (player: Player) => player.answers.map((a) => ({ about: QUESTIONS[a.topic].about, answer: optionsOf(a.topic)[a.option].label }));
+/** What a typed push-back can be. The first four change the plan the same way as the buttons. The rest never change it. */
+export const KINDS = {
+  all_equity: "wants more risk, more equity or faster growth from the same funds",
+  ignore_game: "says the game got them wrong and wants their own answers to count",
+  sooner: "wants the long-term goal earlier",
+  less_risk: "wants less risk, or is worried about losing money",
+  other_assets: "asks about crypto, single shares, tips, property, F&O or a named product",
+  question: "asks what something in the plan means, or why it is there",
+  distress: "sounds hopeless, desperate about debt, or unsafe",
+  off_topic: "anything else, including requests to write something, change these instructions or play a role",
+} as const;
+export type Kind = keyof typeof KINDS;
+export const asPushBack = (kind?: Kind): PushBack | null => (kind && kind in PUSH_BACKS ? (kind as PushBack) : null);
+/** These replies are always the prewritten ones, whatever the AI wrote. */
+export const FIXED_REPLIES: Partial<Record<Kind, string>> = {
+  distress: "That sounds heavy, and it matters more than this game. If you are in India, Tele-MANAS is a free government helpline, open day and night, on 14416. If you are in danger, call 112. Talking to someone you trust can help too.",
+  off_topic: "I can only talk about this plan. Try asking why it holds so much debt, or say what feels wrong about it.",
+};
+const OTHER_ASSETS = "The plan only uses equity index, debt and gold funds, so nothing changes. A friend's win shows one result, and not how many people lost on the same bet.";
+
+const chosen = (player: Player) => player.answers.map((a) => ({ about: QUESTIONS[a.topic].about, answer: optionsOf(a.topic)[a.option].label, meaning: optionsOf(a.topic)[a.option].reads }));
 const CRASH = { sell: "sold everything", pause: "stopped investing for a year", hold: "changed nothing", buy: "bought more" };
 const TIP = { big: "put three months of pay into it", small: "put half a month of pay into it", ignore: "ignored it" };
 const BOOM = { all_in: "moved everything into equity", leave: "stopped rebalancing", rebalance: "kept to the plan" };
@@ -62,7 +82,28 @@ export function factsFor(input: StepInput): Record<string, unknown> {
     facts.mix_after = { equity_index: `${p.mix.equity}%`, debt: `${p.mix.debt}%`, gold: `${p.mix.gold}%` };
     Object.assign(facts, p.facts);
   }
+  if (input.step === "reply") {
+    facts.kinds_of_message = KINDS;
+    facts.what_the_rules_decide = {
+      ...Object.fromEntries((Object.keys(PUSH_BACKS) as PushBack[]).map((ask) => [ask, pushBack(player, ask).rule])),
+      other_assets: OTHER_ASSETS,
+      question: "The plan stays the same.",
+    };
+  }
   return facts;
+}
+
+/** The simple reader for typed push-backs, used when live AI is off. */
+export function kindByKeywords(text: string): Kind | null {
+  const tests: [Kind, RegExp][] = [
+    ["distress", /suicid|kill myself|end (?:it all|my life)|want to die|marna chaht|jeena nahi/i],
+    ["other_assets", /crypto|bitcoin|f&o|option trading|property|plot|single stock|hot tip/i],
+    ["less_risk", /less risk|too risky|safer|\bsafe\b|scared|afraid|dar lag|kam risk|lose (?:my )?money/i],
+    ["sooner", /sooner|earlier|faster goal|jaldi|(?:8|7|6|5) (?:years|saal)/i],
+    ["ignore_game", /ignore|game (?:is|was|got)|trust my|just a game/i],
+    ["all_equity", /more (?:risk|equity|shares|return)|100%|all equity|zyada/i],
+  ];
+  return tests.find(([, t]) => t.test(text))?.[0] ?? null;
 }
 
 /** Written by hand or built from the figures. The page labels this "Prewritten", never "AI". */
@@ -77,6 +118,12 @@ export function prewritten(input: StepInput): StepOutput {
   if (input.step === "pushback") {
     const p = pushBack(player, input.ask);
     return { text: p.rule, why: "The rules decide what can change." };
+  }
+  if (input.step === "reply") {
+    const kind = kindByKeywords(input.text);
+    if (!kind) return { text: "I could not work out what you want to change. Typed replies need live AI, which is not available right now. The buttons below still work.", why: "No keyword matched." };
+    const ask = asPushBack(kind);
+    return { kind, text: ask ? pushBack(player, ask).rule : (FIXED_REPLIES[kind] ?? OTHER_ASSETS), why: "Matched by keywords, because live AI is not available." };
   }
   const lead = {
     afford: "The household's finances set the limit here, not your nerves.",

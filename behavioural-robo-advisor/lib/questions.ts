@@ -2,97 +2,98 @@
  * The questions. None asks for a private fact outright: they are small scenes, and the code reads them.
  * Code owns the topics and answers, because the answers feed the plan. The AI picks and words the last two.
  */
-export type Option = { label: string; hint?: string };
+/** `reads` is what the code takes from an answer. It is shown only at the end of a section, so it never gives a question away. */
+export type Option = { label: string; reads?: string };
 type Question = { chapter: "you" | "goals" | "instincts"; about: string; question: string; options: readonly Option[] };
 
 export const QUESTIONS = {
   phone: {
     chapter: "you", about: "how they earn", question: "Which phone looks most like yours?",
-    options: [{ label: "The delivery phone" }, { label: "The shop phone" }, { label: "The salary phone" }, { label: "The office phone" }],
+    options: [{ label: "The phone at 2:14", reads: "delivery work, with pay that goes up and down" }, { label: "The phone at 11:05", reads: "your own small shop, with pay that goes up and down" }, { label: "The phone at 6:32", reads: "a job with a fixed monthly salary" }, { label: "The phone at 10:20", reads: "an office job with a higher salary" }],
   },
   place: {
     chapter: "you", about: "the kind of place they live in", question: "It is Saturday evening. What can you hear?",
-    options: [{ label: "The next metro train", hint: "Big city" }, { label: "Scooters and the market", hint: "Growing city" }, { label: "Birds, and one loudspeaker", hint: "Small town" }],
+    options: [{ label: "The next metro train", reads: "a big city, where most things cost more" }, { label: "Scooters and the market", reads: "a mid-sized city" }, { label: "Birds, and one loudspeaker", reads: "a small town, where most things cost less" }],
   },
   month_end: {
-    chapter: "you", about: "how the money lasts through the month", question: "It is the 25th. If your wallet were a battery, where would it be?",
-    options: [{ label: "Nearly full" }, { label: "Half" }, { label: "In the red" }, { label: "On a borrowed charger" }],
+    chapter: "you", about: "how the money lasts through the month", question: "It is the 25th. A friend says, “Movie tonight?” What do you say?",
+    options: [{ label: "Booking now, my treat", reads: "several months of savings" }, { label: "Sure, but the cheap seats", reads: "some savings, but not a lot" }, { label: "After the 1st, pakka", reads: "money runs low before the month ends" }, { label: "You pay, I will settle later", reads: "almost no savings, and some borrowing" }],
   },
   who_calls: {
-    chapter: "you", about: "whether others rely on their income", question: "Someone at home needs ₹10,000 tonight. Whose phone rings?",
-    options: [{ label: "Mine, always" }, { label: "Mine and one other" }, { label: "Not mine", hint: "Others handle it" }, { label: "I would be the one calling" }],
+    chapter: "you", about: "whether others rely on their income", question: "The fridge at home dies tonight. What happens next?",
+    options: [{ label: "Everyone looks at me", reads: "the family relies on your income" }, { label: "Two of us split it", reads: "you share family costs" }, { label: "It is fixed before I hear of it", reads: "others at home handle big costs" }, { label: "I hope someone else can", reads: "no one is relying on your income, and there is little to fall back on" }],
   },
   short_goal: {
     chapter: "goals", about: "the goal for the next few years", question: "A few years from now, there is a crowd outside your home. Why?",
-    options: [{ label: "A wedding in the family", hint: "In 3 years" }, { label: "I rode home on a new two-wheeler", hint: "In 2 years" }, { label: "My shop is opening", hint: "In 3 years" }, { label: "Something else arrived", hint: "In 2 years" }],
+    options: [{ label: "A wedding in the family", reads: "a family wedding" }, { label: "I rode home on a new two-wheeler", reads: "a two-wheeler" }, { label: "My shop is opening", reads: "your own shop" }, { label: "Something else arrived", reads: "a big purchase" }],
   },
   wedding_guests: {
     chapter: "goals", about: "the size of the wedding", question: "Who gets a card?",
-    options: [{ label: "Only close family", hint: "50 to 120 people" }, { label: "Family and good friends", hint: "150 to 250" }, { label: "The whole neighbourhood", hint: "300 to 450" }, { label: "Everyone, and their cousins", hint: "500 to 700" }],
+    options: [{ label: "Only close family", reads: "50 to 120 guests" }, { label: "Family and good friends", reads: "150 to 250 guests" }, { label: "The whole neighbourhood", reads: "300 to 450 guests" }, { label: "Everyone, and their cousins", reads: "500 to 700 guests" }],
   },
   wedding_evening: {
     chapter: "goals", about: "the style of the wedding", question: "Follow the music. Where does it lead?",
-    options: [{ label: "Our street or a community hall", hint: "One day, home-style food" }, { label: "A decorated lawn", hint: "Two functions, big buffet" }, { label: "A hotel ballroom", hint: "Three functions, live counters" }],
+    options: [{ label: "Our street, or a community hall", reads: "one function with simple food" }, { label: "A lawn full of lights", reads: "two functions with a big buffet" }, { label: "A hotel ballroom", reads: "three functions with live food counters" }],
   },
   wedding_share: {
     chapter: "goals", about: "how much of the wedding they pay for", question: "The bills arrive. Which one do you pick up?",
-    options: [{ label: "A good gift", hint: "About a tenth" }, { label: "One big item, like the food", hint: "About a quarter" }, { label: "Half of everything" }, { label: "All of it" }],
+    options: [{ label: "A good gift is enough", reads: "you pay about a tenth" }, { label: "I am taking care of the food", reads: "you pay about a quarter" }, { label: "Half of everything", reads: "you pay half" }, { label: "Send them all to me", reads: "you pay for everything" }],
   },
   bike_use: {
     chapter: "goals", about: "what the two-wheeler is for", question: "First ride. Where are you going?",
-    options: [{ label: "To work, every day", hint: "100cc motorcycle" }, { label: "To the market with family", hint: "110cc scooter" }, { label: "Out on deliveries", hint: "125cc scooter" }, { label: "Nowhere. Just riding", hint: "350cc motorcycle" }],
+    options: [{ label: "To work, like every day", reads: "a 100cc motorcycle" }, { label: "To the market, with family", reads: "a 110cc scooter" }, { label: "To drop off an order", reads: "a 125cc scooter" }, { label: "Nowhere. Just riding", reads: "a 350cc motorcycle" }],
   },
   bike_deal: {
     chapter: "goals", about: "how they would buy it", question: "At the showroom, what do you say?",
-    options: [{ label: "“Full payment, please”" }, { label: "“Down payment now, rest on EMI”" }, { label: "“Show me a good second-hand one”" }],
+    options: [{ label: "“Full payment, please”", reads: "you pay the full price" }, { label: "“Down payment now, rest on EMI”", reads: "you save for a down payment of about a quarter" }, { label: "“Show me a good second-hand one”", reads: "a used one, at about half the price" }],
   },
   shop_size: {
     chapter: "goals", about: "the size of the shop", question: "Pull up the shutter. What is inside?",
-    options: [{ label: "A cart, or a counter at home" }, { label: "One small room, full of stock", hint: "150 to 250 sq ft" }, { label: "Two aisles and a helper", hint: "350 to 600 sq ft" }],
+    options: [{ label: "A cart, or a counter at home", reads: "a cart or a home counter" }, { label: "One small room, full of stock", reads: "a small shop of 150 to 250 sq ft" }, { label: "Two aisles and a helper", reads: "a bigger shop of 350 to 600 sq ft" }],
   },
   shop_money: {
     chapter: "goals", about: "how they would fund the shop", question: "The supplier wants payment. Who pays?",
-    options: [{ label: "I do, all of it" }, { label: "Half me, half a business loan" }, { label: "Mostly a loan, I put in a quarter" }],
+    options: [{ label: "I do, all of it", reads: "you pay for all of it" }, { label: "Half me, half a business loan", reads: "you save half" }, { label: "Mostly a loan, a little from me", reads: "you save a quarter" }],
   },
   other_size: {
     chapter: "goals", about: "the size of the other goal", question: "How did it reach your door?",
-    options: [{ label: "In a small box", hint: "Like a good phone" }, { label: "Two people carried it", hint: "Like a fridge and washing machine" }, { label: "In a locked bag", hint: "Like some gold jewellery" }, { label: "It drove itself here", hint: "Like a used car" }],
+    options: [{ label: "In a small box", reads: "something like a good phone" }, { label: "Two people carried it", reads: "something like a fridge and washing machine" }, { label: "In a locked bag", reads: "something like gold jewellery" }, { label: "It drove itself here", reads: "something like a used car" }],
   },
   long_goal: {
     chapter: "goals", about: "the ten-year goal", question: "Ten years on, what makes you smile when you look around?",
-    options: [{ label: "The door has my name on it", hint: "A home" }, { label: "A child in a college photo", hint: "Education" }, { label: "The business runs without me", hint: "A bigger business" }, { label: "No alarm clock", hint: "Work only by choice" }],
+    options: [{ label: "The door has my name on it", reads: "a home of your own" }, { label: "A child in a college photo", reads: "a child's college" }, { label: "The business runs without me", reads: "a bigger business" }, { label: "No alarm clock", reads: "enough money to stop working" }],
   },
   home_kind: {
     chapter: "goals", about: "the kind of home", question: "You turn the key. What do you see?",
-    options: [{ label: "A flat of our own", hint: "2 bedrooms" }, { label: "A house on family land", hint: "Building cost only" }, { label: "My parents' house, fixed up" }],
+    options: [{ label: "Our own flat, high up", reads: "a 2-bedroom flat" }, { label: "A new house on family land", reads: "building costs, with no land to buy" }, { label: "My parents' house, fixed up", reads: "repairs and a new floor or rooms" }],
   },
   home_money: {
-    chapter: "goals", about: "how much of the home they would borrow", question: "How big a home loan can you sleep with?",
-    options: [{ label: "The most a bank gives", hint: "I save about a fifth, plus charges" }, { label: "Half and half" }, { label: "None. I will wait and pay" }],
+    chapter: "goals", about: "how much of the home they would borrow", question: "First night in the new home. How do you sleep?",
+    options: [{ label: "Fine. I took the biggest loan", reads: "you save about a fifth of the price, plus charges" }, { label: "Fine. Half was mine", reads: "you save half" }, { label: "Like a baby. There is no loan", reads: "you save all of it" }],
   },
   college_kind: {
     chapter: "goals", about: "the kind of college", question: "Which bus does your child take on the first day?",
-    options: [{ label: "The local bus, home by evening", hint: "Government college, living at home" }, { label: "An overnight train, hard-won seat", hint: "Top government college, with hostel" }, { label: "The private college bus", hint: "With hostel" }],
+    options: [{ label: "The local bus, home by evening", reads: "a government college, living at home" }, { label: "An overnight train, hard-won seat", reads: "a top government college, with a hostel" }, { label: "The private college bus", reads: "a private college, with a hostel" }],
   },
   college_money: {
     chapter: "goals", about: "how the college would be paid for", question: "The fee slip comes home. What happens?",
-    options: [{ label: "I pay all of it" }, { label: "Half me, half an education loan" }, { label: "I pay living costs, a loan covers fees" }],
+    options: [{ label: "I pay all of it", reads: "you save all of it" }, { label: "Half me, half an education loan", reads: "you save half" }, { label: "A loan for fees, I send pocket money", reads: "you save for living costs, about a third" }],
   },
   business_size: {
     chapter: "goals", about: "the size of the business", question: "Who opens up in the morning, now that you sleep in?",
-    options: [{ label: "My cousin, at one good shop", hint: "350 to 600 sq ft" }, { label: "Two managers, at two shops" }, { label: "Drivers, for my two vehicles" }],
+    options: [{ label: "My cousin, at one good shop", reads: "one shop of 350 to 600 sq ft" }, { label: "Two managers, at two shops", reads: "two shops" }, { label: "Drivers, for my two vehicles", reads: "two vehicles" }],
   },
   business_money: {
     chapter: "goals", about: "how they would fund the business", question: "How did you grow it?",
-    options: [{ label: "Slowly, with my own money" }, { label: "Half savings, half loan" }, { label: "Mostly a loan" }],
+    options: [{ label: "Slowly, with my own money", reads: "you save all of it" }, { label: "Half savings, half loan", reads: "you save half" }, { label: "Mostly a loan", reads: "you save about a third" }],
   },
   freedom_life: {
     chapter: "goals", about: "the life they want without work", question: "No alarm. How does the day go?",
-    options: [{ label: "Simple. Tea, walks, family" }, { label: "Much like today" }, { label: "Better. Trips and good food" }],
+    options: [{ label: "Simple. Tea, walks, family", reads: "spending a fifth less than today" }, { label: "Much like today", reads: "spending the same as today" }, { label: "Better. Trips and good food", reads: "spending a third more than today" }],
   },
   freedom_years: {
     chapter: "goals", about: "how long the money should last", question: "Your old boss calls. What do you say?",
-    options: [{ label: "“I am free for two years, then let's talk”" }, { label: "“Call me in five years”" }, { label: "“Wrong number”", hint: "Never work again" }],
+    options: [{ label: "“Give me two years, then let's talk”", reads: "two years without work" }, { label: "“Call me in five years”", reads: "five years without work" }, { label: "“Wrong number”", reads: "25 years without work" }],
   },
   stated_risk: {
     chapter: "instincts", about: "how much risk they say they take", question: "Last over. Your team needs 12 to win, and you are batting. What is your plan?",
@@ -130,13 +131,19 @@ export const YOU: Topic[] = ["phone", "place", "month_end", "who_calls"];
 export const POOL: Topic[] = ["extra_money", "fall_before_goal", "experience", "deadline"];
 export const PICKS = 2;
 
-/** Every question in order, for the answers so far. Follow-ups depend on the goals. */
-export function pathFor(answers: readonly { topic: Topic; option: number }[], picked: readonly Topic[]): { you: Topic[]; short: Topic[]; long: Topic[]; instincts: Topic[] } {
+/** The question about who pays, for goals that others or a loan often share. */
+export const paysTopic = (which: "short" | "long", choice: number | undefined): Topic | undefined => followUps(which, choice).find((t) => t === "wedding_share" || t.endsWith("_money"));
+
+/** What someone has already said about a goal's cost: their own part, or only the full price. */
+export type Known = "part" | "price" | undefined;
+/** Every question in order, for the answers so far. Follow-ups depend on the goals, and `known` drops the ones that an amount in their own words has already answered. */
+export function pathFor(answers: readonly { topic: Topic; option: number }[], picked: readonly Topic[], known: { short?: Known; long?: Known } = {}): { you: Topic[]; short: Topic[]; long: Topic[]; instincts: Topic[] } {
   const answered = (topic: Topic) => answers.find((a) => a.topic === topic)?.option;
+  const follow = (which: "short" | "long") => followUps(which, answered(`${which}_goal`)).filter((t) => !known[which] || answered(t) !== undefined || (known[which] === "price" && t === paysTopic(which, answered(`${which}_goal`))));
   return {
     you: YOU,
-    short: ["short_goal", ...followUps("short", answered("short_goal"))],
-    long: ["long_goal", ...followUps("long", answered("long_goal"))],
+    short: ["short_goal", ...follow("short")],
+    long: ["long_goal", ...follow("long")],
     instincts: ["stated_risk", ...picked],
   };
 }

@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { rupees } from "../../lib/money";
+import { duration, rupees } from "../../lib/money";
 import { assess, level, goalChances, monthlyNeeded, oddsText, PUSH_BACKS, type PushBack, pushBack, questionnaireOnly, replay } from "../../lib/profile";
 import { REASONS } from "../../lib/questions";
 import type { StepInput } from "../../lib/steps";
 import type { Mix, Player, Trace } from "../../lib/types";
+import { asPushBack, type Kind } from "../../lib/steps";
 import { EVENT_NAME } from "../board";
 import type { Advice } from "../use-advisor";
 import { SpendingProfile } from "./spending";
 import Frontier from "./frontier";
+import { Words } from "./words";
 import WorthChart from "./worth-chart";
 
 const PUSH_LIMIT = 2;
@@ -20,7 +22,7 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
   const waiting = a.mismatch && player.reason === null;
   const [question, setQuestion] = useState<Advice | null>(null);
   const [advice, setAdvice] = useState<Advice | null>(null);
-  const [pushes, setPushes] = useState<{ ask: PushBack; mix: Mix; rule: string; advice: Advice | null }[]>([]);
+  const [pushes, setPushes] = useState<{ said: string; ask?: PushBack; mix?: Mix; advice: Advice | null }[]>([]);
   const did = useRef({ scored: false, mismatch: false, explained: false });
 
   useEffect(() => {
@@ -44,15 +46,24 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
   const push = async (kind: PushBack) => {
     const p = pushBack(player, kind);
     log("Your push-back", { by: "Rule", text: p.rule });
-    setPushes((list) => [...list, { ask: kind, mix: p.mix, rule: p.rule, advice: null }]);
+    setPushes((list) => [...list, { said: PUSH_BACKS[kind], ask: kind, mix: p.mix, advice: null }]);
     const reply = await ask({ step: "pushback", player, ask: kind });
     setPushes((list) => list.map((x) => (x.ask === kind ? { ...x, advice: reply } : x)));
+  };
+  const pushWords = async (text: string) => {
+    setPushes((list) => [...list, { said: text, advice: null }]);
+    const reply = await ask({ step: "reply", player, text });
+    // The AI only sorts the message. The rules decide what it changes, exactly as for the buttons.
+    const kind = asPushBack(reply.kind);
+    const decided = kind && pushBack(player, kind);
+    log("Your push-back", { by: "Rule", text: decided ? decided.rule : KEPT[reply.kind ?? "question"] ?? "The plan stays the same." });
+    setPushes((list) => list.map((x) => (x.advice === null ? { ...x, ask: kind ?? undefined, mix: decided?.mix, advice: reply } : x)));
   };
 
   const headline = !a.mismatch
     ? "Your words match your choices"
     : a.did.score < a.said ? "You sounded braver than you played" : "You played braver than you sounded";
-  const mix = pushes.at(-1)?.mix ?? a.mix;
+  const mix = pushes.findLast((p) => p.mix)?.mix ?? a.mix;
   const odds = useMemo(() => goalChances(player, lives.plan, mix), [player, lives, mix]);
   const invested = a.goals.long;
   const needed = Math.round(monthlyNeeded(invested.target, invested.months, mix) / 100) * 100;
@@ -95,7 +106,7 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
               {([[a.goals.short, odds.short], [a.goals.long, odds.long]] as const).map(([goal, o]) => (
                 <div key={goal.name}>
                   <strong>{cap(oddsText(o.chance))}</strong>
-                  <p><b>{goal.name}</b>, {rupees(goal.target)} in {goal.months / 12} years</p>
+                  <p><b>{goal.name}</b>, {rupees(goal.target)} in {duration(goal.months)}</p>
                   <p className="note">{o.chance < 60 ? `A budget of about ${rupees(Math.floor(o.likelyToday / 1000) * 1000)} in today's prices is safer. The plan reaches that in 3 of 4 tries.` : `In 3 of 4 tries, the plan reaches at least ${rupees(Math.floor(o.likely / 1000) * 1000)}.`}</p>
                 </div>
               ))}
@@ -110,16 +121,20 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
 
           <div className="push">
             <h2>Disagree?</h2>
-            {pushes.map((p) => (
-              <div key={p.ask} className="exchange" aria-live="polite">
-                <p className="you">{PUSH_BACKS[p.ask]}</p>
+            {pushes.map((p, i) => (
+              <div key={i} className="exchange" aria-live="polite">
+                <p className="you">{p.said}</p>
                 {p.advice ? <Says advice={p.advice} /> : <p className="note">Checking the rules</p>}
               </div>
             ))}
             {pushes.length < PUSH_LIMIT ? (
+              <>
+              <Words key={pushes.length} label="Say it your way" example="My friend doubled his money in crypto, why can't I?" action="Send" busy={pushing || !advice} onSend={(t) => void pushWords(t)} />
+              <p className="note">Or tap one of these. You have {PUSH_LIMIT - pushes.length} left.</p>
               <div className="options">
                 {(Object.keys(PUSH_BACKS) as PushBack[]).filter((k) => !pushes.some((p) => p.ask === k)).map((k) => <button key={k} disabled={pushing || !advice} onClick={() => void push(k)}>{PUSH_BACKS[k]}</button>)}
               </div>
+              </>
             ) : <p className="note">That is both of your push-backs for this play.</p>}
           </div>
 
@@ -152,6 +167,11 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
   );
 }
 
+const KEPT: Partial<Record<Kind, string>> = {
+  other_assets: "Only equity index, debt and gold funds are allowed, so the plan stays the same.",
+  distress: "Showed a helpline and left the plan alone.",
+  off_topic: "Not about the plan, so it got a fixed reply.",
+};
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Says({ advice }: { advice: Advice }) {
