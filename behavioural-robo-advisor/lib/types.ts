@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { optionsOf, TOPICS } from "./chat";
 
-const Share = z.union([z.literal(0), z.literal(25), z.literal(50), z.literal(75), z.literal(100)]);
+const Share = z.number().int().min(0).max(100);
 const option = z.number().int().min(0).max(3);
 const amount = z.number().int().min(0).max(10_00_00_000);
 /** Typed text is short, and only ever treated as an answer. */
@@ -16,7 +16,7 @@ export const MoneySchema = z.strictObject({ income: amount.min(1_000), parts: z.
 
 export const KINDS = ["wedding", "vehicle", "trip", "studies", "business", "home", "child", "freedom", "other"] as const;
 /** `low` and `high` are the full cost at today's prices. `share` is the percentage the player saves for. */
-export const GoalSchema = z.strictObject({ kind: z.enum(KINDS), name: z.string().trim().min(1).max(40), low: amount, high: amount, share: z.number().int().min(5).max(100), years: z.number().int().min(1).max(30) }).refine((g) => g.low <= g.high, "The range is the wrong way round");
+export const GoalSchema = z.strictObject({ kind: z.enum(KINDS), name: z.string().trim().min(1).max(40), low: amount, high: amount, share: z.number().int().min(1).max(100), years: z.number().int().min(1).max(30) }).refine((g) => g.low <= g.high, "The range is the wrong way round");
 /** For people who want their money to grow, with no goal to name. */
 const GrowSchema = z.strictObject({ years: z.number().int().min(1).max(30), monthly: amount });
 

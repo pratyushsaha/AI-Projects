@@ -1,9 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { Redis } from "@upstash/redis";
 import { z } from "zod";
-import { findGoals, readInsights, readTyped, writeText } from "../../../lib/advisor";
-import { PROMPTS, TOPICS } from "../../../lib/chat";
+import { findGoals, readFigures, readInsights, readTyped, readWish, writeText } from "../../../lib/advisor";
+import { PROMPTS } from "../../../lib/chat";
 import { spendCall, startPlay, type Store } from "../../../lib/limits";
+import { FIGURE_TOPICS } from "../../../lib/spoken";
+import { READ_TOPICS } from "../../../lib/steps";
 import { PlayerSchema, Typed } from "../../../lib/types";
 
 export const maxDuration = 30;
@@ -12,7 +14,9 @@ const playId = z.uuid();
 const reply = z.strictObject({ option: z.number().int().min(0).max(3).nullable(), typed: Typed.optional() });
 const Body = z.discriminatedUnion("step", [
   z.strictObject({ step: z.literal("start") }),
-  z.strictObject({ step: z.literal("read"), playId, topic: z.enum([...TOPICS, "fall", "prompt_0", "prompt_1"]), typed: Typed }),
+  z.strictObject({ step: z.literal("read"), playId, topic: z.enum(READ_TOPICS), typed: Typed }),
+  z.strictObject({ step: z.literal("figures"), playId, topic: z.enum(FIGURE_TOPICS), typed: Typed }),
+  z.strictObject({ step: z.literal("wish"), playId, typed: Typed }),
   z.strictObject({ step: z.literal("goals"), playId, player: PlayerSchema, replies: z.array(reply).length(PROMPTS.length) }),
   z.strictObject({ step: z.literal("insight"), playId, player: PlayerSchema, moment: z.enum(["month", "goals", "you"]) }),
   z.strictObject({ step: z.literal("portfolio"), playId, player: PlayerSchema }),
@@ -47,6 +51,8 @@ export async function POST(request: Request) {
     const client = new Anthropic({ timeout: 9_000, maxRetries: 1 });
     const { data, problem } =
       body.step === "read" ? await readTyped(client, body.topic, body.typed)
+      : body.step === "figures" ? await readFigures(client, body.topic, body.typed)
+      : body.step === "wish" ? await readWish(client, body.typed)
       : body.step === "goals" ? await findGoals(client, body.player, body.replies)
       : body.step === "insight" ? await readInsights(client, body.player, body.moment)
       : await writeText(client, body);

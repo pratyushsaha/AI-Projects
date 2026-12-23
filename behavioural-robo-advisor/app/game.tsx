@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { TOPICS } from "../lib/chat";
 import { estimateGoal } from "../lib/goals";
 import { guessMoney } from "../lib/household";
-import type { Idea, Reply } from "../lib/steps";
+import { goalFrom, type Idea, type Reply, type Wish } from "../lib/steps";
 import { type Goal, newPlayer, type Player, PlayerSchema } from "../lib/types";
 import Art from "./art";
 import { Title } from "./parts";
@@ -72,6 +72,11 @@ export default function Game() {
     changeBasis({ goals: index === null ? [...player.goals, goal] : player.goals.map((g, i) => (i === index ? goal : g)), grow: null });
     setTrail((t) => [...t.filter((p) => p.at !== "build" && p.at !== "pick" && p.at !== "list"), { at: "list" }]);
   };
+  /** A goal someone described goes straight to its cost, with whatever they already told us filled in. */
+  const wished = (wish: Wish) => {
+    const made = goalFrom(player, wish);
+    go(made ? { at: "build", draft: { goal: made.goal, index: null, stage: made.costed ? "adjust" : "budget" } } : wish.way === "grow" ? { at: "grow" } : { at: "prompt", index: 0 });
+  };
   const reply = (index: 0 | 1, r: Reply) => {
     const all = index === 0 ? [r] : [replies[0] ?? { option: null }, r];
     setReplies(all);
@@ -98,25 +103,25 @@ export default function Game() {
         go(page.index + 1 < TOPICS.length ? { at: "chat", index: page.index + 1 } : { at: "month" });
       }} />;
       // A month the player did not correct keeps following the chat.
-      case "month": return <Month player={player} onBack={goBack} onDone={(money) => { changeBasis({ money: JSON.stringify(money) === JSON.stringify(guessMoney(player.answers)) ? null : money }); go({ at: "safety" }); }} />;
-      case "safety": return <Safety player={player} onBack={goBack} onDone={(safetyMonths) => { changeBasis({ safetyMonths }); go({ at: "met" }); }} />;
+      case "month": return <Month player={player} advisor={advisor} onBack={goBack} onDone={(money) => { changeBasis({ money: JSON.stringify(money) === JSON.stringify(guessMoney(player.answers)) ? null : money }); go({ at: "safety" }); }} />;
+      case "safety": return <Safety player={player} advisor={advisor} onBack={goBack} onDone={(safetyMonths) => { changeBasis({ safetyMonths }); go({ at: "met" }); }} />;
       case "met": return <Pause title="Good to know you" moment="month" art="work" player={player} advisor={advisor} next="On to your goals" onBack={goBack} onNext={() => jump(1)} behind={<p>We put your answers together to guess your costs, using published prices for your city. No single answer decided anything, and your own changes always win. You’ll see everything we understood at the end, and can correct it.</p>} />;
-      case "entry": return <Entry onBack={goBack} onPick={(way) => go(way === "known" ? { at: "pick" } : { at: "prompt", index: 0 })} />;
+      case "entry": return <Entry advisor={advisor} onBack={goBack} onPick={(way) => go(way === "known" ? { at: "pick" } : { at: "prompt", index: 0 })} onWish={wished} />;
       case "prompt": return <Prompt key={page.index} index={page.index} advisor={advisor} onBack={goBack} onSkip={() => go({ at: "grow" })} onAnswer={(r) => reply(page.index, r)} />;
-      case "ideas": return <Ideas player={player} ideas={ideas} onBack={goBack} onNone={() => go({ at: "grow" })} onTake={(goals) => { changeBasis({ goals, grow: null }); go({ at: "list" }); }} />;
-      case "pick": return <Pick player={player} onBack={goBack} onPick={(kind) => go({ at: "build", draft: { goal: estimateGoal(player, kind), index: null, stage: "budget" } })} />;
-      case "build": return <Build key={page.draft.stage} player={player} draft={page.draft} onBack={goBack} onSave={(goal) => saveGoal(goal, page.draft.index)} onChange={(draft) => (draft.stage === page.draft.stage ? setTrail((t) => [...t.slice(0, -1), { at: "build", draft }]) : go({ at: "build", draft }))} />;
+      case "ideas": return <Ideas player={player} advisor={advisor} ideas={ideas} onBack={goBack} onWish={wished} onNone={() => go({ at: "grow" })} onTake={(goals) => { changeBasis({ goals, grow: null }); go({ at: "list" }); }} />;
+      case "pick": return <Pick player={player} advisor={advisor} onBack={goBack} onPick={(kind) => go({ at: "build", draft: { goal: estimateGoal(player, kind), index: null, stage: "budget" } })} onWish={wished} />;
+      case "build": return <Build key={page.draft.stage} player={player} advisor={advisor} draft={page.draft} onBack={goBack} onSave={(goal) => saveGoal(goal, page.draft.index)} onChange={(draft) => (draft.stage === page.draft.stage ? setTrail((t) => [...t.slice(0, -1), { at: "build", draft }]) : go({ at: "build", draft }))} />;
       case "list": return <GoalList player={player} onBack={goBack} onDone={() => go({ at: "agreed" })} onAdd={() => go({ at: "pick" })} onEdit={(i) => go({ at: "build", draft: { goal: player.goals[i], index: i, stage: "adjust" } })} onRemove={(i) => { changeBasis({ goals: player.goals.filter((_, n) => n !== i) }); if (player.goals.length === 1) setTrail((t) => [...t.filter((p) => p.at !== "list"), { at: "entry" }]); }} />;
-      case "grow": return <GrowForm player={player} onBack={goBack} onDone={(grow) => { changeBasis({ grow, goals: [] }); go({ at: "agreed" }); }} />;
+      case "grow": return <GrowForm player={player} advisor={advisor} onBack={goBack} onDone={(grow) => { changeBasis({ grow, goals: [] }); go({ at: "agreed" }); }} />;
       case "agreed": return <Pause title="Your goals are set" moment="goals" art="road" player={player} advisor={advisor} next="On to your risk style" onBack={goBack} onNext={() => jump(2)} behind={<p>Costs come from published prices, and grow by 5% a year, or 8% for education. The plan aims at the middle of your budget, and saves enough to get there in 3 of 4 markets.</p>} />;
-      case "say": return <Say player={player} onBack={goBack} onPick={(say) => { changeBasis({ say }); go({ at: "fall" }); }} />;
+      case "say": return <Say player={player} advisor={advisor} onBack={goBack} onPick={(say) => { changeBasis({ say }); go({ at: "fall" }); }} />;
       case "fall": return <Fall player={player} advisor={advisor} onBack={goBack} onPick={(fall) => { changeBasis({ fall }); go({ at: "hub" }); }} />;
-      case "hub": return <Hub player={player} onBack={goBack} onChange={changeBasis} onPlay={(at) => go({ at })} onNext={() => jump(3)} />;
-      case "boxes": return <Boxes seed={seedFor("boxes")} onBack={goBack} onDone={(n) => played("boxes", n)} />;
-      case "coins": return <Coins seed={seedFor("coins")} onBack={goBack} onDone={(r) => played("coins", r)} />;
-      case "crash": return <Crash seed={seedFor("crash")} onBack={goBack} onDone={(m) => played("crash", m)} />;
+      case "hub": return <Hub player={player} advisor={advisor} onBack={goBack} onChange={changeBasis} onPlay={(at) => go({ at })} onNext={() => jump(3)} />;
+      case "boxes": return <Boxes seed={seedFor("boxes")} advisor={advisor} onBack={goBack} onDone={(n) => played("boxes", n)} />;
+      case "coins": return <Coins seed={seedFor("coins")} advisor={advisor} onBack={goBack} onDone={(r) => played("coins", r)} />;
+      case "crash": return <Crash seed={seedFor("crash")} advisor={advisor} onBack={goBack} onDone={(m) => played("crash", m)} />;
       case "portfolio": return <Portfolio player={player} advisor={advisor} onBack={goBack} onChange={change} onNext={() => jump(4)} />;
-      case "life": return <LifeStage player={player} onBack={goBack} onChange={change} onNext={() => jump(5)} />;
+      case "life": return <LifeStage player={player} advisor={advisor} onBack={goBack} onChange={change} onNext={() => jump(5)} />;
       case "summary": return <Summary player={player} advisor={advisor} onRestart={() => { sessionStorage.removeItem(SAVE); setTrail([{ at: "start" }]); }} onFix={(where) => (where === "month" ? go({ at: "month" }) : jump({ chat: 0, goals: 1, games: 2 }[where]))} />;
     }
   };

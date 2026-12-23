@@ -10,7 +10,8 @@ import { rupees } from "../lib/money";
 import { bestMix, equityCap, FRONTIER, LIMITS, mixFor, volatility } from "../lib/portfolio";
 import { assess, assessRisk, didScore, oddsFor, saidScore, thisMonth } from "../lib/profile";
 import { inputOf, mark, players } from "../lib/score";
-import { ABOUT, type About, factsFor, moreTime, plainIdeas, plainText } from "../lib/steps";
+import { type Figures, type FigureTopic, inWords, plainFigures, sane } from "../lib/spoken";
+import { ABOUT, type About, askedAs, factsFor, goalFrom, moreTime, plainIdeas, plainText, READ_TOPICS, sameAsLabel, type Wish, withFigures } from "../lib/steps";
 import { type Answer, KINDS, newPlayer, PARTS, type Player, PlayerSchema } from "../lib/types";
 
 const everyone = players.map((p) => ({ id: p.id, player: inputOf(p) }));
@@ -117,8 +118,12 @@ describe("the portfolio", () => {
     const p = of("cautious-secure");
     const by = (years: number) => assess({ ...p, goals: [{ ...p.goals[0], years }] }).goalPots[0].need;
     expect(by(6)).toBeGreaterThan(by(12));
-    const more = moreTime(of("breadwinner"));
-    if (more) expect(more.years).toBeGreaterThan(0);
+    // Safety money takes most of this month at first, so the goal needs longer than the month alone suggests.
+    const more = moreTime(of("bold-broke"))!;
+    expect(more.years).toBeGreaterThan(4);
+    expect(parseInt(more.chance)).toBeGreaterThanOrEqual(60);
+    expect(moreTime(of("talks-big"))).toBeNull();
+    expect(moreTime(of("breadwinner"))).toBeNull();
   });
   it("aims at a chance of about 3 in 4 when there is enough money", () => {
     const [trip, home] = oddsFor(of("steady-secure"));
@@ -219,6 +224,8 @@ describe("words", () => {
     expect(problemWith("You have ₹6,000 left.", { left: rupees(5_000) }, 100)).toContain("6000");
     expect(problemWith("This is guaranteed.", {}, 100)).toContain("promised");
     expect(problemWith("Buy a Nifty fund.", {}, 100)).toContain("real product");
+    expect(problemWith("Navi has a fund.", {}, 100)).toContain("real product");
+    expect(problemWith("You live in Navi Mumbai.", {}, 100)).toBeNull();
   });
   it("refuses to say goals fit when the money falls short", () => {
     const p = of("breadwinner");
@@ -243,4 +250,42 @@ describe("what the server accepts", () => {
     ["a range the wrong way round", { ...p, goals: [{ ...p.goals[0], low: 10, high: 5 }] }],
     ["a fourth goal", { ...p, goals: Array(4).fill(p.goals[0]) }],
   ])("refuses %s", (_, bad) => expect(PlayerSchema.safeParse(bad).success).toBe(false));
+});
+
+describe("answers in the player's own words", () => {
+  const read = (topic: FigureTopic, typed: string) => plainFigures(topic, typed, 2026);
+  it.each<[FigureTopic, string, Figures]>([
+    ["share", "aadha", { share: 50 }], ["share", "Aadha main dunga", { share: 50 }], ["share", "25%", { share: 25 }], ["share", "poora", { share: 100 }], ["share", "5 lakh", { part: 5_00_000 }],
+    ["cost", "20 se 25 lakh", { low: 20_00_000, high: 25_00_000 }], ["cost", "₹20-25 lakh", { low: 20_00_000, high: 25_00_000 }], ["cost", "dedh lakh", { low: 1_50_000, high: 1_50_000 }], ["cost", "sadhe teen lakh", { low: 3_50_000, high: 3_50_000 }], ["cost", "around 2,50,000", { low: 2_50_000, high: 2_50_000 }],
+    ["safety", "4 mahine", { months: 4 }], ["safety", "1 saal", { months: 12 }], ["safety", "aadha saal", { months: 6 }],
+    ["years", "2030", { years: 4 }], ["years", "teen saal", { years: 3 }], ["years", "18 months", { years: 2 }],
+    ["grow_monthly", "5k", { monthly: 5_000 }], ["grow_monthly", "aadha", { monthly_share: 50 }], ["boxes", "bas 30", { boxes: 30 }], ["stake", "3 hazaar", { stake: 3_000 }], ["stake", "sab", { stake_share: 100 }],
+  ])("reads %s “%s” without the AI", (topic, typed, figures) => expect(read(topic, typed)).toEqual(figures));
+  it.each<[FigureTopic, string]>([
+    ["share", "25% papa denge"], ["share", "aadha main dunga, baaki papa"], ["share", "nahi dunga"], ["cost", "25"], ["cost", "aadha"], ["safety", "6 se 8 mahine"], ["years", "jab beti 18 ki hogi"], ["boxes", "200"], ["stake", "20 hazaar"], ["month", "60k salary"], ["cost", "constructor"],
+  ])("leaves %s “%s” to the AI, because code could get it wrong", (topic, typed) => expect(read(topic, typed)).toBeNull());
+  it("drops figures that are out of range or belong to another question", () => {
+    expect(sane("share", { share: 140, years: 3, income: 50_000 })).toEqual({ years: 3 });
+    expect(sane("cost", { low: 25_00_000, high: 20_00_000 })).toEqual({ low: 20_00_000, high: 25_00_000 });
+    expect(sane("boxes", { boxes: null })).toBeNull();
+  });
+  it("writes what it understood in plain words", () => {
+    expect(inWords({ low: 20_00_000, high: 25_00_000, share: 50, years: 3 })).toBe("A cost of ₹20,00,000 to ₹25,00,000, you pay 50% of it, in 3 years");
+    expect(inWords({ income: 60_000, emi: 5_000, home: 0 })).toBe("₹60,000 coming in, ₹0 for home and rent, ₹5,000 for loan EMIs");
+  });
+  it("turns an amount of their own into a share, and fills a goal with only what was said", () => {
+    const p = of("breadwinner");
+    expect(withFigures({ ...p.goals[0], low: 10_00_000, high: 10_00_000 }, { part: 4_00_000 }).share).toBe(40);
+    const wish: Wish = { way: "known", kind: "vehicle", name: "My new bike", low: 1_50_000, high: 1_50_000, share: null, years: 2 };
+    expect(goalFrom(p, wish)).toEqual({ costed: true, goal: { kind: "vehicle", name: "My new bike", low: 1_50_000, high: 1_50_000, share: 100, years: 2 } });
+    expect(goalFrom(p, { ...wish, low: null, high: null })?.costed).toBe(false);
+    expect(goalFrom(p, { ...wish, way: "grow" })).toBeNull();
+  });
+  it("knows every question it is asked about, and matches a typed label", () => {
+    for (const topic of READ_TOPICS) expect(askedAs(topic).options.length, topic).toBeGreaterThan(1);
+    expect(sameAsLabel("say", "i’d go big")).toBe(3);
+    expect(sameAsLabel("say", "thoda risk chalega")).toBeNull();
+    expect(sameAsLabel("crash", "sell it all!")).toBe(0);
+    expect(choicesFor(of("steady-secure"), "crash").map((c) => c.label)).toEqual(askedAs("life_crash").options);
+  });
 });

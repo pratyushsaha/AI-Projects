@@ -1,22 +1,22 @@
 "use client";
 
-import { FALL, SAY } from "../../lib/chat";
+import { FALL, SAY, TRUST } from "../../lib/chat";
 import { targetsOf } from "../../lib/goals";
 import { bombAt, fallResult, UP } from "../../lib/experiments";
 import { roundTo, rupees, shortRupees } from "../../lib/money";
 import { assessRisk, saidText } from "../../lib/profile";
 import type { Player } from "../../lib/types";
 import Art from "../art";
-import { Choices, Meter, Title } from "../parts";
+import { Choices, Meter, OwnChoice, Title } from "../parts";
 import type { Advisor } from "../use-advisor";
 
 /** Asked before the games, so the answer is not coloured by them. */
-export function Say({ player, onPick, onBack }: { player: Player; onPick: (say: number) => void; onBack: () => void }) {
+export function Say({ player, advisor, onPick, onBack }: { player: Player; advisor: Advisor; onPick: (say: number) => void; onBack: () => void }) {
   return (
     <section className="ask">
       <div className="ask-body">
         <Title>When it comes to your money, what sounds most like you?</Title>
-        <div className="choices">{SAY.map((s, i) => <button key={s} className={player.say === i ? "option on" : "option"} onClick={() => onPick(i)}>{s}</button>)}</div>
+        <Choices must topic="say" labels={SAY} picked={player.say} advisor={advisor} onPick={(option) => onPick(option!)} />
         <div className="foot"><button className="link" onClick={onBack}>Back</button></div>
       </div>
       <Art of="rain" />
@@ -49,7 +49,7 @@ const GAMES: { id: GameId; name: string; line: string }[] = [
 ];
 
 /** Choose a game, play it again, and see what happened. */
-export function Hub({ player, onPlay, onChange, onNext, onBack }: { player: Player; onPlay: (id: GameId) => void; onChange: (change: Partial<Player>) => void; onNext: () => void; onBack: () => void }) {
+export function Hub({ player, advisor, onPlay, onChange, onNext, onBack }: { player: Player; advisor: Advisor; onPlay: (id: GameId) => void; onChange: (change: Partial<Player>) => void; onNext: () => void; onBack: () => void }) {
   const { games } = player;
   const r = assessRisk(player);
   const done = r.did.played;
@@ -76,7 +76,8 @@ export function Hub({ player, onPlay, onChange, onNext, onBack }: { player: Play
             {replayed && <label className="check"><input type="checkbox" checked={player.useLatest} onChange={(e) => onChange({ useLatest: e.target.checked })} /><span>Use my latest tries. The first ones count otherwise, because they show your instinct best.</span></label>}
             {r.mismatch && (
               <fieldset><legend>You said “{saidText(player)}”, but you played {r.did.score > r.said ? "more boldly" : "more carefully"} than that. Which feels more like you?</legend>
-                <div className="chips">{([["said", "What I said"], ["did", "How I played"], ["between", "Somewhere in between"]] as const).map(([id, label]) => <button key={id} className={player.trust === id ? "on" : ""} aria-pressed={player.trust === id} onClick={() => onChange({ trust: id })}>{label}</button>)}</div>
+                <div className="chips">{TRUST.map(([id, label]) => <button key={id} className={player.trust === id ? "on" : ""} aria-pressed={player.trust === id} onClick={() => onChange({ trust: id })}>{label}</button>)}</div>
+                <OwnChoice topic="trust" advisor={advisor} onPick={(option) => onChange({ trust: TRUST[option!][0] })} />
               </fieldset>
             )}
             <details><summary>Behind the scenes</summary><p>Stopping at 50 boxes pays best on average, so stopping earlier or later shows how you feel about risk. In “Up or down”, the odds never changed, so putting in more when you see results less often shows how much small losses bother you. The falling market counts the most. Short games are rough, so they never decide alone.</p><p>They are based on the Bomb Risk Elicitation Task (Crosetto and Filippin, 2013) and on Gneezy and Potters (1997). The falling market was made for this project. A good result here is luck. Only your choices count, and each win was {Math.round(UP * 100)}%, whatever you did before.</p></details>

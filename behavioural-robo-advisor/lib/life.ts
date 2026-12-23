@@ -63,10 +63,10 @@ function rebalance(h: Holding, mix: Mix): string[] {
 }
 const takeFrom = (h: Holding, amount: number) => { const share = clamp(1 - amount / Math.max(1, total(h)), 0, 1); (Object.keys(h) as Asset[]).forEach((a) => (h[a] *= share)); };
 
-/** What each choice is called on its button. A loan option only appears for people who have one. */
-export function choicesFor(player: Player, id: EventId): { value: string; label: string }[] {
+/** What each choice is called on its button. */
+export function allChoices(id: EventId): { value: string; label: string }[] {
   const all = {
-    bonus: [{ value: "plan", label: "Put it into my plan" }, { value: "safety", label: "Keep it all as safety money" }, { value: "treat", label: "Spend it on something I've wanted" }, ...(moneyOf(player).parts.emi ? [{ value: "loan", label: "Pay off part of my loan" }] : [])],
+    bonus: [{ value: "plan", label: "Put it into my plan" }, { value: "safety", label: "Keep it all as safety money" }, { value: "treat", label: "Spend it on something I've wanted" }, { value: "loan", label: "Pay off part of my loan" }],
     overspend: [{ value: "safety", label: "Use my safety money" }, { value: "skip", label: "Skip investing until it's covered" }, { value: "cut", label: "Spend less next month" }, { value: "card", label: "Put it on my credit card" }],
     rally: [{ value: "rebalance", label: "Bring it back to my plan" }, { value: "leave", label: "Let it run" }, { value: "more", label: "Move more into shares" }],
     medical: [{ value: "safety", label: "Use my safety money" }, { value: "sell", label: "Sell some investments" }, { value: "loan", label: "Take a loan" }],
@@ -74,6 +74,8 @@ export function choicesFor(player: Player, id: EventId): { value: string; label:
   };
   return all[id];
 }
+/** Paying off a loan is only offered to people who have one. */
+export const choicesFor = (player: Player, id: EventId) => allChoices(id).filter((c) => !(id === "bonus" && c.value === "loan") || moneyOf(player).parts.emi > 0);
 
 /** Plays the two years up to the first event without a choice. */
 export function live(player: Player, life: Life = player.life) {

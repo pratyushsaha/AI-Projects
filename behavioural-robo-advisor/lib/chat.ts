@@ -91,6 +91,10 @@ export const optionsOf = (topic: Topic): readonly Option[] => CHAT[topic].option
 
 /** Asked before the games, so the answers are not coloured by them. */
 export const SAY = ["I like to play it safe", "A little risk is fine", "Ups and downs don't bother me", "I'd go big"] as const;
+/** Asked only when words and games disagree. */
+export const TRUST = [["said", "What I said"], ["did", "How I played"], ["between", "Somewhere in between"]] as const;
+/** Ways to describe a change to the risk level, from calmest to boldest. */
+export const DIAL = ["Much calmer", "A little calmer", "Keep it as it is", "A little bolder", "As bold as I can afford"] as const;
 /** What someone would do if money for a goal fell by a fifth, four months before they need it. */
 export const FALL = ["Move what's left somewhere safe, like a bank deposit", "Keep it invested and wait for it to recover", "Add money from my income to fill the gap", "Spend less on the goal"] as const;
 

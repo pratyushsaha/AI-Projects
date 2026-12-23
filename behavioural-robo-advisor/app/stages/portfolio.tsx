@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { rupees, shortRupees } from "../../lib/money";
+import { clamp, rupees, shortRupees } from "../../lib/money";
 import { mixFor, nextTo } from "../../lib/portfolio";
 import { assess, oddsFor, oddsText, thisMonth } from "../../lib/profile";
 import type { Mix, Player } from "../../lib/types";
-import { Nav, PARTS_OF_MIX, Title, useReply, Waiting, Who } from "../parts";
+import { Nav, OwnChoice, PARTS_OF_MIX, Title, useReply, Waiting, Who } from "../parts";
 import type { Advisor } from "../use-advisor";
 import Frontier from "./frontier";
 import { thisYear } from "./goals";
@@ -22,6 +22,8 @@ export function Donut({ mix, size = 260 }: { mix: Mix; size?: number }) {
     </svg>
   );
 }
+/** How far each answer moves the risk level, in the order of `DIAL`. */
+const DIAL_BY = [-25, -10, 0, 10];
 const TABS = [["mix", "Your mix"], ["why", "Why this mix"], ["goals", "Your chances"]] as const;
 
 export default function Portfolio({ player, advisor, onChange, onNext, onBack }: { player: Player; advisor: Advisor; onChange: (change: Partial<Player>) => void; onNext: () => void; onBack: () => void }) {
@@ -44,7 +46,8 @@ export default function Portfolio({ player, advisor, onChange, onNext, onBack }:
             {lines.length ? <ul className="lines">{lines.map((l) => <li key={l.id}><span>{l.name}</span><b>{rupees(l.amount)}</b></li>)}</ul> : <p>Nothing is left over yet. The plan starts when there is some room in your month.</p>}
             {a.safetyGap > 0 && a.spare > 0 && <p className="soft">{a.fullAfter && a.fullAfter <= 36 ? `Your safety money is full in about ${a.fullAfter} ${a.fullAfter === 1 ? "month" : "months"}. Then more goes to the rest.` : "Safety money comes first, and it will take a while to fill."}</p>}
           </div>
-          <div className="box wide"><div className="dial"><label className="h2" htmlFor="dial">Want it calmer or bolder?</label><input id="dial" type="range" min={0} max={a.afford.score} value={Math.min(a.final, a.afford.score)} style={{ "--at": `${a.afford.score ? (a.final / a.afford.score) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => onChange({ dial: Number(e.target.value) })} /><div className="ends"><span>Calmer</span><span>The most you can afford to risk</span></div></div>
+          <div className="box wide"><div className="dial"><label className="h2" htmlFor="dial">Want it calmer or bolder?</label><input id="dial" type="range" min={0} max={a.afford.score} value={Math.min(a.final, a.afford.score)} style={{ "--at": `${a.afford.score ? (a.final / a.afford.score) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => onChange({ dial: Number(e.target.value) })} /><div className="ends"><span>Calmer</span><span>The most you can afford to risk</span></div>
+            <OwnChoice topic="dial" advisor={advisor} onPick={(option) => option !== 2 && onChange({ dial: option === 4 ? a.afford.score : clamp(a.final + DIAL_BY[option!], 0, a.afford.score) })} /></div>
             <p>In a bad year, ₹1,00,000 could become about <b>{rupees(1_00_000 - nextTo(a.mix).here.bad)}</b>. In a typical one, <b>{rupees(1_00_000 + nextTo(a.mix).here.typical)}</b>.</p>
             {player.dial !== null && <button className="link" onClick={() => onChange({ dial: null })}>Back to our suggestion</button>}</div>
         </div>

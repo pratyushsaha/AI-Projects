@@ -19,7 +19,7 @@ It takes about 10 minutes. It is for learning, and is not financial advice or a 
 5. **Life happens.** A bonus, an expensive month, a sharp rise, a hospital bill and a crash. You choose what to do, and see the portfolio respond.
 6. **Your summary.** A few cards to swipe, with the details behind a tap. It shows everything the game understood about you, and you can correct it.
 
-Most answers are a tap. Every chat question also has a "Something else" box. AI reads what you type and shows what it understood. If the answer is unclear, the game draws no conclusion from it.
+Most answers are a tap, and every question also takes your own words, in English or Hinglish: "aadha main dunga, baaki papa" sets your share of a goal to 50%. Code reads plain figures such as "dedh lakh", and AI reads the rest. You see what was understood, and nothing changes until you confirm it. If an answer is unclear, the game asks again or leaves it out.
 
 ## Who does what
 
@@ -117,7 +117,7 @@ Risk games are also noisy. In [one study of 1,507 people](https://pmc.ncbi.nlm.n
 
 **How far to trust it:** not very far. The players, rules and expected results have the same author, and eight is a small number. The first run of this version scored 4 of 8. It gave too much room for risk to people with almost no savings, so the rule for what someone can afford was changed after seeing that. The expected results were not changed. The questionnaire never sees savings or loans, so it was always going to struggle on the first step. This shows that the design works, not that it would suit real investors.
 
-**The AI's writing has not been scored yet.** `npm run evaluate:ai` records its replies for these players and for twelve typed answers, next to the evidence, ready to be marked.
+**The AI's writing has not been scored yet.** `npm run evaluate:ai` records its replies for these players and for a set of typed answers in English and Hinglish, next to the evidence, ready to be marked.
 
 ## Phone data, simulated
 
@@ -147,7 +147,7 @@ Nothing in this project is used to judge credit.
 
 - Your answers stay in the browser tab, so a refresh does not lose them. Closing the tab clears them. There is no login.
 - For live AI replies, your choices, figures and anything you type go to Anthropic's API. The first screen says so, and asks you to leave out names and account details.
-- Live AI is limited to 50 plays a day and 20 replies a play. After that, the game still works, with text written by code. Typed answers are then left open, because nothing can read them.
+- Live AI is limited to 50 plays a day and 40 replies a play. After that, the game still works, with text written by code. Plain typed figures still work too, and other typed answers fall back to the choices.
 - If the store that counts plays is not connected, live AI stays off.
 - It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The cost has not been measured yet.
 - There is no limit per visitor, so one person could use up a day's plays.

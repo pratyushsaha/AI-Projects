@@ -3,14 +3,16 @@
 import { useEffect, useState } from "react";
 import { afterFall, FALL_PATH, fallResult, PAUSES, START, TOP_UP } from "../../lib/experiments";
 import { rupees } from "../../lib/money";
+import { CRASH_MOVES } from "../../lib/steps";
 import type { CrashMove } from "../../lib/types";
-import { Title } from "../parts";
+import { OwnChoice, Title } from "../parts";
+import type { Advisor } from "../use-advisor";
 
 const HEADLINES = ["Shares slip. “Just a small dip,” says a friend.", "The news says it could get worse.", "Everyone in your office group is talking about selling."];
 const [W, H] = [460, 260];
 
 /** Money in shares falls in three steps, and the player decides at each one. */
-export default function Crash({ seed, onDone, onBack }: { seed: number; onDone: (moves: CrashMove[]) => void; onBack: () => void }) {
+export default function Crash({ seed, advisor, onDone, onBack }: { seed: number; advisor: Advisor; onDone: (moves: CrashMove[]) => void; onBack: () => void }) {
   const [week, setWeek] = useState(-1);
   const [moves, setMoves] = useState<CrashMove[]>([]);
   const path = [...FALL_PATH, ...afterFall(seed)];
@@ -41,7 +43,7 @@ export default function Crash({ seed, onDone, onBack }: { seed: number; onDone: 
           <Title>{week < 0 ? "The falling market" : over ? (sold ? "You were out before the end" : "The year is over") : asking ? HEADLINES[moves.length] : "Watching the market"}</Title>
           {week < 0 && <><p className="lead">You’ve put {rupees(START)} into shares for something years away. Let’s see how the next few months go.</p><div className="nav"><button onClick={onBack}>Back</button><button className="primary" onClick={() => setWeek(0)}>Start</button></div></>}
           {week >= 0 && <p className="figure" aria-live={asking || over ? "polite" : "off"}>{rupees(worth)}</p>}
-          {asking && <div className="stakes long"><button onClick={() => choose("sell")}>Sell it all</button><button onClick={() => choose("hold")}>Leave it</button><button onClick={() => choose("add")}>Add {rupees(TOP_UP)} more</button></div>}
+          {asking && <><div className="stakes long"><button onClick={() => choose("sell")}>Sell it all</button><button onClick={() => choose("hold")}>Leave it</button><button onClick={() => choose("add")}>Add {rupees(TOP_UP)} more</button></div><OwnChoice key={moves.length} topic="crash" advisor={advisor} yes="Yes, do that" onPick={(option) => choose(CRASH_MOVES[option!][0])} /></>}
           {over && <div role="status"><p className="lead">You put in {rupees(result.put)} and ended with {rupees(result.end)}. Next time, the ending could be different.</p><div className="nav"><button className="primary" onClick={() => onDone(moves)}>Done</button></div></div>}
         </div>
         <svg className="fall" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Share prices are at ${Math.round(price * 100)}% of where they started`}>
