@@ -26,6 +26,5 @@ export const SOURCE: Record<EvidenceSource, string> = {
   transaction_note: "Note typed on the transaction",
 };
 
-export type Mode = "claude" | "keyword" | "reckless";
 export type SignOff = { choice: "approved" | "rejected"; at: string };
 export type Item = { gap: Gap; evidence: Evidence[]; investigation?: Investigation; ruling: Ruling };

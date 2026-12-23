@@ -77,7 +77,17 @@ export type Draft = { subject: string; body: string };
 export type DraftCheck = { passes: boolean; problems: string[] };
 
 /** What the AI (or a stand-in) said about one gap, before any rule is applied. */
-export type Investigation = { finding: Finding; draft: Draft; check: DraftCheck };
+export type Investigation = {
+  finding: Finding;
+  draft: Draft;
+  check: DraftCheck;
+  /** What the Investigator chose to search and open, in order. Missing if code handed it the documents. */
+  lookups?: Lookup[];
+  /** The exact text each AI agent was sent, so the page can show it. */
+  sent?: Record<Agent, string>;
+};
+export type Agent = "investigator" | "writer" | "checker";
+export type Lookup = { tool: "search" | "open" | "records"; query: string; /** Ids of the documents found or opened. */ documents: string[]; /** How many rows of the files came back. */ rows?: number };
 
 export type Decision = "auto_close" | "close" | "fix_books" | "claim" | "person";
 
