@@ -1,14 +1,13 @@
 import type { RecordedRun } from "../lib/load";
 import type { score } from "../lib/score";
 import type { Decision } from "../lib/types";
-import { knownMisses } from "./case";
 import { DECISION } from "./labels";
 
 type Marks = ReturnType<typeof score>;
 
 export function Proof({ ai, words, run, onOpen }: { ai: Marks | null; words: Marks; run: RecordedRun | null; onOpen: (ref: string) => void }) {
   const marks = ai ?? words;
-  const misses = run ? knownMisses(run) : [];
+  const lookups = run ? Object.values(run.investigations).reduce((n, i) => n + (i.lookups?.length ?? 0), 0) : 0;
   return (
     <>
       <h1 tabIndex={-1}>
@@ -30,10 +29,10 @@ export function Proof({ ai, words, run, onOpen }: { ai: Marks | null; words: Mar
           </b>
           With word matching
         </p>
-        {misses.length > 0 && (
+        {lookups > 0 && (
           <p className="card pad">
-            <b>{misses.length}</b>
-            Known mistakes in Claude&apos;s drafts
+            <b>{lookups}</b>
+            Look-ups the Investigator chose to make
           </p>
         )}
       </div>
@@ -44,10 +43,7 @@ export function Proof({ ai, words, run, onOpen }: { ai: Marks | null; words: Mar
             <li key={r.case}>
               <button onClick={() => onOpen(r.gap)}>
                 <span>{r.title}</span>
-                <span className="soft">
-                  {DECISION[r.gotDecision as Decision]?.label ?? r.gotDecision}
-                  {misses.includes(r.gap) && ", mistake in the draft"}
-                </span>
+                <span className="soft">{DECISION[r.gotDecision as Decision]?.label ?? r.gotDecision}</span>
                 <strong className={r.decisionRight ? "ok" : "miss"}>{r.decisionRight ? "Right" : "Wrong"}</strong>
               </button>
             </li>

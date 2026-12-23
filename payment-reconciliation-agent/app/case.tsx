@@ -1,4 +1,4 @@
-import { ArrowRight, Check, FileText, FolderOpen, Search, Table, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, Check, FileText, Search, Table, TriangleAlert, X } from "lucide-react";
 import type { RecordedRun } from "../lib/load";
 import { rupees } from "../lib/money";
 import { needsInvestigation, rulingBeforeDraft } from "../lib/rules";
@@ -7,13 +7,6 @@ import { CAUSE, DECISION, SOURCE, type Item, type SignOff } from "./labels";
 import { Branches, Face, MANAGER, WORKER_IDS, WORKERS, YOU, type WorkerId } from "./team";
 
 export type Step = { who: WorkerId | "you"; title: string; watch: string; next: string; given: React.ReactNode; givenTitle?: string; answer: React.ReactNode; answerTitle?: string; agent?: Agent };
-
-/** Mistakes found by reading the first saved run by hand. The Checker passed both drafts. */
-const KNOWN_MISSES: Record<string, string> = {
-  pay_NG1009: "The Checker missed a mistake. The draft says the customer paid on 5 November. They paid on the 3rd, and the 5th was the payout date.",
-  pay_NG1015: "The Checker missed a mistake. The draft says the customer paid on 6 November. They paid on the 4th, and the 6th was the payout date.",
-};
-export const knownMisses = (run: RecordedRun) => Object.keys(run.investigations).filter((ref) => KNOWN_MISSES[ref] && !run.investigations[ref].lookups);
 
 export function stepsFor({ gap, evidence, investigation, ruling }: Item, all: Evidence[], signOff?: SignOff): Step[] {
   const amount = rupees(Math.abs(gap.impact));
@@ -123,7 +116,6 @@ export function stepsFor({ gap, evidence, investigation, ruling }: Item, all: Ev
           <>
             <p className="big">{check.passes ? "Passed" : "Failed"}</p>
             {check.passes ? <p>It reported no problems.</p> : <Bullets items={check.problems} />}
-            {!lookups && KNOWN_MISSES[gap.ref] && <p className="warn">{KNOWN_MISSES[gap.ref]}</p>}
           </>
         ),
       },
@@ -206,31 +198,39 @@ const Documents = ({ documents }: { documents: Evidence[] }) => (
 );
 
 function Lookups({ lookups, all }: { lookups: Lookup[]; all: Evidence[] }) {
+  const useful = lookups.filter((l) => l.documents.length || l.rows);
+  const empty = lookups.filter((l) => !useful.includes(l));
   return (
-    <ol className="lookups">
-      {lookups.map((l, i) => {
-        const doc = l.tool === "open" && all.find((e) => e.id === l.documents[0]);
-        const Icon = l.tool === "search" ? Search : l.tool === "records" ? Table : FolderOpen;
-        return (
-          <li key={i}>
-            {doc ? (
-              <Document doc={doc} />
-            ) : (
-              <p className="look">
-                <Icon aria-hidden />
-                <span>
-                  {l.tool === "search" ? `Searched “${l.query}”` : l.tool === "records" ? `Looked up ${l.query} in the files` : `Tried to open ${l.query}`}
-                  <small>{l.tool === "records" ? count(l.rows ?? 0, "row") : count(l.documents.length, "document")}</small>
-                </span>
-              </p>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      <ol className="lookups">
+        {useful.map((l, i) => {
+          const doc = l.tool === "open" && all.find((e) => e.id === l.documents[0]);
+          const Icon = l.tool === "search" ? Search : Table;
+          return (
+            <li key={i}>
+              {doc ? (
+                <Document doc={doc} />
+              ) : (
+                <p className="look">
+                  <Icon aria-hidden />
+                  <span>{l.tool === "search" ? `Searched “${l.query}”` : `Looked up ${l.query}`}</span>
+                  <small>{l.tool === "search" ? count(l.documents.length, "document") : count(l.rows ?? 0, "row")}</small>
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {empty.length > 0 && (
+        <details className="note">
+          <summary>{count(empty.length, "search", "searches")} found nothing</summary>
+          <p className="soft">{empty.map((l) => l.query).join(", ")}</p>
+        </details>
+      )}
+    </>
   );
 }
-const count = (n: number, thing: string) => `${n || "No"} ${thing}${n === 1 ? "" : "s"} found`;
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 type Props = { item: Item; steps: Step[]; at: number; run: RecordedRun | null; signOff?: SignOff; onSign: (choice: SignOff["choice"] | null) => void };
 
