@@ -66,12 +66,11 @@ export function evidenceFor(player: Player, moment: Moment): Evidence[] {
   ];
   if (moment === "goals") {
     const n = needs(player);
-    const part = Math.round((n.spare / n.both) * 100);
     return [
       { id: "near_goal", text: `${n.goals.short.name}: ${rupees(n.goals.short.target)} in ${n.goals.short.months / 12} years, about ${rupees(n.short)} a month` },
       { id: "big_goal", text: `${n.goals.long.name}: ${rupees(n.goals.long.target)} in ${n.goals.long.months / 12} years, about ${rupees(n.long)} a month` },
       { id: "both", text: `Together they need about ${rupees(n.both)} a month` },
-      { ...left, text: `${left.text}${part < 100 ? `, about ${part}% of what both need` : ", which covers both"}` },
+      { ...left, text: `${left.text}. That ${n.both > n.spare ? `is ${rupees(n.both - n.spare)} a month short of what both need` : "covers both"}` },
       ...pathFor(player.answers, []).short.concat(pathFor(player.answers, []).long).flatMap(said),
     ];
   }
@@ -88,9 +87,19 @@ export function evidenceFor(player: Player, moment: Moment): Evidence[] {
       return { id, text: `You ${didIn(id, player.decisions)}${effect ? `, which ${effect < 0 ? "cost" : "earned"} ${rupees(Math.abs(effect))} in this market` : ""}` };
     }),
     { id: "near_goal", text: `${a.goals.short.name}: the plan has a ${oddsText(odds.short.chance)} chance of reaching it` },
-    { id: "big_goal", text: `${a.goals.long.name}, ${a.goals.long.months / 12} years away: the plan has a ${oddsText(odds.long.chance)} chance of reaching it` },
+    { id: "big_goal", text: `${a.goals.long.name}, ${a.goals.long.months / 12} years away: the plan has a ${oddsText(odds.long.chance)} chance of reaching it, counting pay rises and yearly bonuses` },
     left, saved,
   ];
+}
+
+const FITS = /\b(fits?|fitting|covers?|covered|comfortabl[ey]|enough|room|affordable|on track)\b/i;
+const SHORT = /\b(not|cannot|never|only|short|shortfall|gap|less|more than|bigger|smaller|unless|until|if|one|first)\b|n[’']t\b/i;
+/** Says no to an insight that claims both goals fit when this month's money falls short of them. */
+export function wrongAboutGoals(player: Player, text: string): string | null {
+  const n = needs(player);
+  if (n.both <= n.spare) return null;
+  const wrong = text.split(/(?<=[.!?])\s+/).some((sentence) => FITS.test(sentence) && !SHORT.test(sentence));
+  return wrong ? "it said both goals fit, but the money left over each month falls short of what they need" : null;
 }
 
 /** Insights written by rules, for when live AI is off. They use the player's own evidence too. */

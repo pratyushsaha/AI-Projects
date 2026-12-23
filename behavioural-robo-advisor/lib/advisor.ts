@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { problemWith } from "./figures";
-import { evidenceFor, type Insight, type Moment, WANTED } from "./insights";
+import { evidenceFor, type Insight, type Moment, WANTED, wrongAboutGoals } from "./insights";
 import { allowedTopics } from "./questions";
 import { factsFor, type StepInput, type StepOutput } from "./steps";
 import type { Player } from "./types";
@@ -14,13 +14,13 @@ export const MAX_TOKENS = 2_000;
 
 const SHARED = `You are the voice of an educational money game set in India. The player made real choices in a game, but the income, loans and savings are estimates for a made-up household. Code has already made every score, rule and mix, and you cannot change them.
 
-Write in plain, warm English for someone who does not know finance words. Speak to the player as "you" and "your". Do not say "this household" more than once, and never in a question. Use only the figures in the facts, written exactly as given, and do not work out new ones. Do not name real companies or funds, promise returns, or judge the player's character. Scores from short games are rough, so when you mention a game choice, say what they did ("you sold when markets fell") and not what they are ("you are a nervous investor"). Say "in the game" at most once, next to a game choice, and never as an opening phrase.`;
+Write in plain, warm English for someone who does not know finance words. Speak to the player as "you" and "your". Do not say "this household" more than once, and never in a question. Use only the figures in the facts, written exactly as given with the ₹ sign, and do not work out new ones. Do not name real companies or funds, promise returns, or judge the player's character. Scores from short games are rough, so when you mention a game choice, say what they did ("you sold when markets fell") and not what they are ("you are a nervous investor"). Say "in the game" at most once, next to a game choice, and never as an opening phrase.`;
 
 const TASKS: Record<StepInput["step"], string> = {
   question: `Choose the topic that would teach us most, given the answers so far, and ask about it as a small, vivid scene from everyday life in India, never as a survey question. Tie it to an earlier answer, such as the goal they named. Do not ask for private facts such as pay, savings or debts. It must make sense with that topic's fixed answer options, which are shown as buttons, so do not list them. Put the question in "text", in at most 30 words. In "why", say in at most 20 words why you chose this topic.`,
   mismatch: `What the player said and what they did do not match. In "text", point out the clearest example in one sentence, then ask what explains it, in at most 45 words in total. Be curious and never accusing. In "why", say in at most 20 words which two facts disagree.`,
   explain: `Explain the plan in "text", in 3 or 4 short sentences and at most 80 words. Start with the reason that mattered most, tied to something this player said or did. Then say what to do first, then the long-term mix. Name their goals. In "why", say in at most 20 words which fact mattered most.`,
-  portfolio: `The page shows a curve of risk against return, with this player's mix marked on it. In "text", explain in 3 or 4 short sentences and at most 80 words: why they sit at this point, tied to something they said, did or can afford; what the step on the curve would add in a typical year; and what it would cost in a bad year. Say if the rules would not allow the step. End with whether that trade seems worth it for their long-term goal. Say "might" and never "will". In "why", say in at most 20 words which fact mattered most.`,
+  portfolio: `The page shows a curve of risk against return, with this player's mix marked on it. In "text", explain in 3 or 4 short sentences and at most 80 words: why they sit at this point, tied to what_set_the_risk_level. Use only an answer or choice that is about risk or losing money, or a fact about what they can afford, and never their goals or spending answers. Then say what the step on the curve would add in a typical year, and what it would cost in a bad year. Say if the rules would not allow the step. End with whether that trade seems worth it for their long-term goal. Say "might" and never "will". In "why", say in at most 20 words which fact mattered most.`,
   pushback: `The player disagrees with the plan. The rules have already decided what changes. In "text", answer in 2 or 3 short sentences and at most 60 words. Take the wish seriously and tie the answer to something they did in the game, say what the rules decided, and give the reason from the facts. In "why", say in at most 20 words which fact you relied on.`,
   answer: `The player tapped a question about their plan, in they_ask. Code has worked out the answer. In "text", give that answer in 2 or 3 short sentences and at most 60 words, tied to something this player said, did or is saving for. In "why", say in at most 20 words which fact you relied on.`,
 };
@@ -37,7 +37,7 @@ You are given evidence about one player, each item with an id. Write insights th
 - Never name funds or tell them to buy or sell anything.`;
 const ABOUT_MOMENT: Record<Moment, string> = {
   month: "They have just seen their estimated month. Write about their month and safety net only. Do not comment on risk or nerves.",
-  goals: "They have just chosen two goals. Write about how the goals and their month fit together. Do not comment on risk or nerves.",
+  goals: "They have just chosen two goals. Write about how the goals and their month fit together. If the evidence says the money falls short, say that plainly in the title or first sentence, and suggest what could give way, such as the date, the size or the order of the goals. Do not comment on risk or nerves.",
   you: "They have finished the game. Write about how they behave with money, and look for places where what they said and what they did differ.",
 };
 
@@ -97,7 +97,7 @@ async function tryInsights(client: Anthropic, player: Player, moment: Moment, wr
   const insights = data.insights.slice(0, WANTED[moment]).flatMap((x) => {
     const based_on = [...new Set(x.based_on)];
     const used = evidence.filter((e) => based_on.includes(e.id)).map((e) => e.text);
-    const wrong = based_on.length < 2 ? "it did not join two pieces of evidence" : (problemWith(x.title, used, 90) ?? problemWith(x.text, used, 400));
+    const wrong = based_on.length < 2 ? "it did not join two pieces of evidence" : (problemWith(x.title, used, 90) ?? problemWith(x.text, used, 400) ?? (moment === "goals" ? (wrongAboutGoals(player, x.title) ?? wrongAboutGoals(player, x.text)) : null));
     if (wrong) dropped.push(wrong);
     return wrong ? [] : [{ ...x, based_on }];
   });

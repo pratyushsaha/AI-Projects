@@ -5,7 +5,7 @@ import { assess, monthlySplit, PUSH_BACKS, type PushBack, pushBack, replay } fro
 import { estimate, LAKH } from "../lib/goals";
 import { makeHousehold } from "../lib/household";
 import { chances, expected, FRONTIER, mixForScore, nextTo, rebalanceExample, swingUnmixed, volatility } from "../lib/portfolio";
-import { evidenceFor, type Moment, needs, plainInsights, WANTED } from "../lib/insights";
+import { evidenceFor, type Moment, needs, plainInsights, WANTED, wrongAboutGoals } from "../lib/insights";
 import { allowedTopics, followUps, optionsOf, PICKS, POOL, QUESTIONS, type Topic } from "../lib/questions";
 import { signalsFor, UNEVEN } from "../lib/signals";
 import { inputOf, mark, players } from "../lib/score";
@@ -199,6 +199,22 @@ describe("the fund mix", () => {
     expect(odds).toEqual([...odds].sort((a, b) => b - a));
     expect(odds[0]).toBeGreaterThan(95);
     expect(odds[4]).toBeLessThan(5);
+  });
+});
+
+describe("insights about both goals", () => {
+  const short = inputs.filter((p) => needs(p).both > needs(p).spare);
+  it("says how much is missing", () => {
+    expect(short.length).toBeGreaterThan(3);
+    for (const p of short) expect(evidenceFor(p, "goals").find((e) => e.id === "left_over")!.text).toContain("short of what both need");
+  });
+  it("rejects a claim that both fit when they do not", () => {
+    // Written by the real AI on the live site.
+    for (const title of ["Your two goals fit into your monthly budget", "Your monthly plan covers both goals with room", "Your two goals fit comfortably within your month"]) expect(wrongAboutGoals(short[0], title)).not.toBeNull();
+    for (const title of ["One goal fits today, but not both", "Your goals need more than your month has", "The wedding fits only if it is smaller"]) expect(wrongAboutGoals(short[0], title)).toBeNull();
+  });
+  it("never rejects the insights written by code", () => {
+    for (const p of inputs) for (const x of plainInsights(p, "goals")) for (const words of [x.title, x.text]) expect(wrongAboutGoals(p, words)).toBeNull();
   });
 });
 
