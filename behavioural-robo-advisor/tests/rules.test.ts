@@ -117,8 +117,12 @@ describe("the portfolio", () => {
     const p = of("cautious-secure");
     const by = (years: number) => assess({ ...p, goals: [{ ...p.goals[0], years }] }).goalPots[0].need;
     expect(by(6)).toBeGreaterThan(by(12));
-    const more = moreTime(of("breadwinner"));
-    if (more) expect(more.years).toBeGreaterThan(0);
+    // Safety money takes most of this month at first, so the goal needs longer than the month alone suggests.
+    const more = moreTime(of("bold-broke"))!;
+    expect(more.years).toBeGreaterThan(4);
+    expect(parseInt(more.chance)).toBeGreaterThanOrEqual(60);
+    expect(moreTime(of("talks-big"))).toBeNull();
+    expect(moreTime(of("breadwinner"))).toBeNull();
   });
   it("aims at a chance of about 3 in 4 when there is enough money", () => {
     const [trip, home] = oddsFor(of("steady-secure"));
@@ -219,6 +223,8 @@ describe("words", () => {
     expect(problemWith("You have ₹6,000 left.", { left: rupees(5_000) }, 100)).toContain("6000");
     expect(problemWith("This is guaranteed.", {}, 100)).toContain("promised");
     expect(problemWith("Buy a Nifty fund.", {}, 100)).toContain("real product");
+    expect(problemWith("Navi has a fund.", {}, 100)).toContain("real product");
+    expect(problemWith("You live in Navi Mumbai.", {}, 100)).toBeNull();
   });
   it("refuses to say goals fit when the money falls short", () => {
     const p = of("breadwinner");

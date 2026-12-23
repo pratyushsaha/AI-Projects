@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { evidenceFor, type Insight, type Moment } from "../lib/insights";
 import { clamp, roundTo, shortRupees } from "../lib/money";
-import type { Heard, ReadTopic } from "../lib/steps";
+import { type Heard, type ReadTopic, unread } from "../lib/steps";
 import type { Mix, Player } from "../lib/types";
 import type { Advisor, By } from "./use-advisor";
 
@@ -56,7 +56,7 @@ export function Choices({ topic, labels, picked, typed, advisor, onPick }: { top
           <label htmlFor="typed">Something else</label>
           <div className="say"><input id="typed" autoFocus maxLength={140} value={text} placeholder="Say it in your own words" onChange={(e) => { setText(e.target.value); setGot(null); }} />{!got && <button className="primary" disabled={!text.trim()}>Send</button>}</div>
           {got === "waiting" && <Waiting>Reading your answer</Waiting>}
-          {got && got !== "waiting" && <div role="status"><p><b>We understood:</b> {got.heard}</p><div className="nav"><button type="button" onClick={() => { setGot(null); setText(""); }}>Not right? Say it again</button><button type="button" className="primary" onClick={() => onPick(got.option, { typed: text.trim(), heard: got })}>Yes, go on</button></div></div>}
+          {got && got !== "waiting" && <div role="status"><p><b>We understood:</b> {got.heard}{got.option === null && got !== unread && !topic.startsWith("prompt") && " We’ll leave this one out of your plan."}</p><div className="nav"><button type="button" onClick={() => { setGot(null); setText(""); }}>Not right? Say it again</button><button type="button" className="primary" onClick={() => onPick(got.option, { typed: text.trim(), heard: got })}>Yes, go on</button></div></div>}
         </form>
       )}
     </div>
