@@ -44,7 +44,7 @@ Nothing is sent and no money moves.
 
 Both, on purpose. The order of checks is a fixed workflow, because finance needs the same checks every time and has to be able to audit them. Inside it, the Investigator is an agent that chooses its own steps, because nobody knows in advance which document explains a gap. It has three read-only tools: search the documents, open one, and look up the records for a reference. It gets at most 10 turns, and if it runs out, the gap goes to a person.
 
-In the saved run it made 3 look-ups for the easiest gap and 23 for a deduction that no document explains. It then said the cause was unknown, which is the right answer.
+In the saved run it made between 3 and 23 look-ups for each gap. The 23 were for a deduction that no document explains. It then said the cause was unknown, which is the right answer.
 
 ### The demo
 
