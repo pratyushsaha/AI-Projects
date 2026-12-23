@@ -92,12 +92,12 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .range-track i { position: absolute; top: 0; bottom: 0; min-width: 10px; border-radius: 8px; background: var(--teal); transition: left 0.5s, width 0.5s; }
 .range-ends { color: var(--soft); font-size: 0.85rem; }
 
-.own-words { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
-.words { display: grid; gap: 8px; width: 100%; } .words label { font-weight: 600; }
-textarea { font: inherit; color: var(--ink); width: 100%; border: 2px solid var(--ink); border-radius: 10px; padding: 9px 14px; resize: vertical; }
-textarea::placeholder { color: var(--soft); opacity: 1; }
-.heard { background: var(--tint); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
-.heard ul { display: flex; flex-wrap: wrap; gap: 8px; } .heard li { background: var(--field); border-radius: 8px; padding: 3px 12px; font-weight: 600; }
+.insights { display: grid; gap: 10px; width: 100%; } .insights > h2 { font-size: 1.15rem; }
+.insights > div > ul { display: grid; gap: 14px; }
+.insights > div > ul > li { background: var(--field); border-radius: 14px; padding: 18px 20px; display: grid; gap: 8px; align-content: start; grid-template-rows: auto auto 1fr; }
+.insights h3 { font: 700 1.35rem/1.2 "Baloo 2 Variable", sans-serif; }
+.based { align-self: end; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 0.92rem; line-height: 1.4; } .based li { padding-left: 14px; position: relative; } .based li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+.result .insights { border-top: 2px solid var(--ink); padding-top: 22px; gap: 14px; } .result .insights > h2 { font-size: 1.45rem; }
 .reads { display: grid; gap: 6px; } .reads h2 { font-size: 1.15rem; }
 .reads li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: center; border-bottom: 1px solid var(--line); padding: 4px 0; } .reads span { color: var(--soft); }
 .reads button { min-height: 44px; border: 0; padding: 4px 8px; text-decoration: underline; }
@@ -246,6 +246,7 @@ td { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
   .panel-body h2 { display: none; }
   .panel.open .panel-body { display: flex; }
 }
+@media (min-width: 1100px) { .insights ul.many { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } }
 @media (max-width: 720px) {
   .options.phones, .signals, .odds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .signals, .odds { grid-template-columns: minmax(0, 1fr); }
   .reads li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; } .reads span { grid-column: 1; } .reads b { grid-column: 1; } .reads button { grid-column: 2; grid-row: 1 / 3; }

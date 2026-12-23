@@ -1,7 +1,7 @@
 /** Turns the goal scenes into a cost range that narrows with every answer. */
 import { roundTo } from "./money";
-import { followUps, optionsOf, paysTopic, type Topic } from "./questions";
-import type { Details, Player } from "./types";
+import { followUps, optionsOf, type Topic } from "./questions";
+import type { Player } from "./types";
 
 type Range = [low: number, high: number];
 export const LAKH = 1_00_000;
@@ -22,24 +22,20 @@ const PLACE = { wedding: [1.6, 1, 0.5], home: [[75 * LAKH, 130 * LAKH], [45 * LA
 const PRICE_RISE = 0.05;
 const COLLEGE_RISE = 0.08;
 
-/** The part a visitor pays, for each answer about who pays. A home also needs about 7% for stamp duty and registration, which a bank does not lend. */
-const PART: Partial<Record<Topic, readonly number[]>> = { wedding_share: [0.1, 0.25, 0.5, 1], shop_money: [1, 0.5, 0.25], home_money: [0.27, 0.57, 1.07], college_money: [1, 0.5, 0.35], business_money: [1, 0.5, 0.3] };
-
 type Pick = (topic: Topic) => number;
-type Goal = { name: string; title: string; months: number; rise: number; source: keyof typeof SOURCES; cost: (pick: Pick, place: number, spending: number, said: Details["short"]) => Range };
+type Goal = { name: string; title: string; months: number; rise: number; source: keyof typeof SOURCES; cost: (pick: Pick, place: number, spending: number) => Range };
 const scale = ([low, high]: Range, by: number): Range => [low * by, high * by];
 
 const SHORT: Goal[] = [
   {
     name: "Family wedding", title: "your part of the wedding", months: 36, rise: PRICE_RISE, source: "wedding",
-    cost: (pick, place, _, said) => {
-      // A number someone gave themselves is a tighter range than a scene.
-      const guests: Range = said.guests ? [said.guests * 0.9, said.guests * 1.1] : ([[50, 120], [150, 250], [300, 450], [500, 700]] as Range[])[pick("wedding_guests")];
+    cost: (pick, place) => {
+      const guests = ([[50, 120], [150, 250], [300, 450], [500, 700]] as Range[])[pick("wedding_guests")];
       const style = pick("wedding_evening");
       const plate = ([[400, 600], [700, 1_200], [1_500, 2_500]] as Range[])[style];
       // Food for every function is about 42% of the bill. Clothes, photos and gifts add a base that does not depend on guests.
       const total = (i: 0 | 1) => ((guests[i] * plate[i] * (style + 1)) / 0.425 + [1.5, 2.5][i] * LAKH) * PLACE.wedding[place];
-      return scale([total(0), total(1)], said.share ? said.share / 100 : PART.wedding_share![pick("wedding_share")]);
+      return scale([total(0), total(1)], [0.1, 0.25, 0.5, 1][pick("wedding_share")]);
     },
   },
   {
@@ -48,7 +44,7 @@ const SHORT: Goal[] = [
   },
   {
     name: "Own shop", title: "your shop", months: 36, rise: PRICE_RISE, source: "shop",
-    cost: (pick) => scale(([[0.5 * LAKH, 1 * LAKH], [3 * LAKH, 6 * LAKH], [6 * LAKH, 15 * LAKH]] as Range[])[pick("shop_size")], PART.shop_money![pick("shop_money")]),
+    cost: (pick) => scale(([[0.5 * LAKH, 1 * LAKH], [3 * LAKH, 6 * LAKH], [6 * LAKH, 15 * LAKH]] as Range[])[pick("shop_size")], [1, 0.5, 0.25][pick("shop_money")]),
   },
   {
     name: "Big purchase", title: "it", months: 24, rise: PRICE_RISE, source: "other",
@@ -67,11 +63,11 @@ const LONG: Goal[] = [
   },
   {
     name: "Child's college", title: "your part of the college cost", months: 120, rise: COLLEGE_RISE, source: "college",
-    cost: (pick) => scale(([[3 * LAKH, 8 * LAKH], [9 * LAKH, 18 * LAKH], [11 * LAKH, 26 * LAKH]] as Range[])[pick("college_kind")], PART.college_money![pick("college_money")]),
+    cost: (pick) => scale(([[3 * LAKH, 8 * LAKH], [9 * LAKH, 18 * LAKH], [11 * LAKH, 26 * LAKH]] as Range[])[pick("college_kind")], [1, 0.5, 0.35][pick("college_money")]),
   },
   {
     name: "Bigger business", title: "your part of the business", months: 120, rise: PRICE_RISE, source: "business",
-    cost: (pick) => scale(([[6 * LAKH, 15 * LAKH], [12 * LAKH, 28 * LAKH], [8 * LAKH, 16 * LAKH]] as Range[])[pick("business_size")], PART.business_money![pick("business_money")]),
+    cost: (pick) => scale(([[6 * LAKH, 15 * LAKH], [12 * LAKH, 28 * LAKH], [8 * LAKH, 16 * LAKH]] as Range[])[pick("business_size")], [1, 0.5, 0.3][pick("business_money")]),
   },
   {
     name: "Work by choice", title: "your freedom fund", months: 120, rise: PRICE_RISE, source: "freedom",
@@ -88,27 +84,21 @@ export type Estimate = {
 };
 
 /** The cost given the answers so far. Questions not yet answered are tried every way, so the range is honest about what is still unknown. */
-export function estimate(which: "short" | "long", answers: Player["answers"], nudge: number, spending: number, details?: Details): Estimate {
+export function estimate(which: "short" | "long", answers: Player["answers"], nudge: number, spending: number): Estimate {
   const answered = (topic: Topic) => answers.find((a) => a.topic === topic)?.option;
   const choice = answered(which === "short" ? "short_goal" : "long_goal") ?? 0;
   const goal = (which === "short" ? SHORT : LONG)[choice];
-  const said: Details["short"] = details?.[which] ?? {};
   let tries: Partial<Record<Topic, number>>[] = [{}];
   for (const topic of followUps(which, choice)) {
     const known = answered(topic);
     const options = known === undefined ? optionsOf(topic).map((_, i) => i) : [known];
     tries = tries.flatMap((t) => options.map((option) => ({ ...t, [topic]: option })));
   }
-  let costs = tries.map((t) => goal.cost((topic) => t[topic]!, answered("place") ?? 1, spending, said));
-  // With a stated price, only the share they pay is left to ask about.
-  const pays = paysTopic(which, choice);
-  const shares = said.price && pays ? tries.map((t) => PART[pays]![t[pays]!]) : [];
-  if (said.price) costs = shares.map((s) => [said.price! * s * 0.95, said.price! * s * 1.05]);
-  const low = said.budget ? said.budget * 0.95 : Math.min(...costs.map((c) => c[0]));
-  const high = said.budget ? said.budget * 1.05 : Math.max(...costs.map((c) => c[1]));
-  const months = said.months ?? goal.months;
+  const costs = tries.map((t) => goal.cost((topic) => t[topic]!, answered("place") ?? 1, spending));
+  const low = Math.min(...costs.map((c) => c[0]));
+  const high = Math.max(...costs.map((c) => c[1]));
   const neat = (n: number) => roundTo(n, n >= 10 * LAKH ? 50_000 : n >= 2 * LAKH ? 10_000 : n >= 20_000 ? 1_000 : 500);
   // The middle of a wide range is its geometric mean: halfway between 1 lakh and 1 crore is 10 lakh, not 50.
-  const today = neat((said.budget ?? Math.sqrt(low * high)) * 1.2 ** nudge);
-  return { name: goal.name, title: goal.title, months, source: goal.source, low: neat(low), high: neat(high), today, target: neat(today * (1 + goal.rise) ** (months / 12)) };
+  const today = neat(Math.sqrt(low * high) * 1.2 ** nudge);
+  return { name: goal.name, title: goal.title, months: goal.months, source: goal.source, low: neat(low), high: neat(high), today, target: neat(today * (1 + goal.rise) ** (goal.months / 12)) };
 }

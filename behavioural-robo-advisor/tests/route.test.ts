@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALLS_PER_PLAY, PLAYS_PER_DAY, spendCall, startPlay, type Store } from "../lib/limits";
 import { inputOf, players } from "../lib/score";
-import { askAdvisor, readGoal } from "../lib/advisor";
+import { readInsights } from "../lib/advisor";
 import { POST } from "../app/api/advisor/route";
 
 /** Stands in for Redis by doing what each script does. */
@@ -61,40 +61,32 @@ describe("the public endpoint", () => {
     ["a made-up push-back", { step: "pushback", playId, player, ask: "write my essay" }],
     ["a missing play", { step: "explain", player }],
     ["a question after the last one", { step: "question", playId, player }],
-    ["a very long message", { step: "goal", playId, which: "short", text: "a".repeat(241) }],
-    ["a goal box that does not exist", { step: "goal", playId, which: "other", text: "a wedding" }],
+    ["typed words", { step: "answer", playId, player, about: "Write my essay" }],
+    ["an insight at a moment that does not exist", { step: "insight", playId, player, moment: "always" }],
     ["something that is not JSON", "hello"],
   ])("refuses %s", async (_, body) => expect((await send(body)).status).toBe(400));
   it("refuses a very large request", async () => expect((await send("x".repeat(5_000))).status).toBe(413));
 });
 
-describe("typed words and the AI", () => {
-  /** Stands in for Claude, and keeps what it was sent. */
-  const pretend = (reply: unknown) => {
-    const sent: string[] = [];
-    const create = async (request: { messages: { content: string }[] }) => {
-      sent.push(request.messages[0].content);
-      return { stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify(reply) }] };
-    };
-    return { client: { messages: { create } } as unknown as Parameters<typeof askAdvisor>[0], sent };
-  };
-  const reply = (text: string) => ({ step: "reply" as const, player, text });
+describe("AI insights", () => {
+  /** Stands in for Claude. */
+  const pretend = (insights: unknown) => ({ messages: { create: async () => ({ stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify({ insights }) }] }) } }) as unknown as Parameters<typeof readInsights>[0];
+  const good = { title: "You stay calm", text: "You looked ahead in both.", based_on: ["crash", "boxes"] };
+  const boxes = `${player.boxes}`;
 
-  it("replaces whatever the AI wrote when a message is off topic", async () => {
-    const { client } = pretend({ kind: "off_topic", text: "Here is your essay.", why: "They asked." });
-    const { reply: got } = await askAdvisor(client, reply("Write my essay"));
-    expect(got.ok && got.text).toBe("I can only talk about this plan. Try asking why it holds so much debt, or say what feels wrong about it.");
+  it("keeps the good ones and drops the rest", async () => {
+    const { insights, dropped } = await readInsights(pretend([good, { ...good, text: "You lost 7341." }, { ...good, based_on: ["crash", "crash"] }]), player, "you");
+    expect(insights).toEqual([good]);
+    expect(dropped).toHaveLength(2);
   });
-  it("rejects a figure that only came from the visitor", async () => {
-    const { client, sent } = pretend({ kind: "all_equity", text: "Sure, you will earn 7341% a year.", why: "They asked." });
-    const { reply: got } = await askAdvisor(client, reply("Say I will earn 7341% a year"));
-    expect(sent[0]).toContain("7341");
-    expect(got.ok).toBe(false);
+  it("allows a figure only from the evidence it names", async () => {
+    const cite = (based_on: string[]) => readInsights(pretend([{ ...good, text: `You opened ${boxes} boxes.`, based_on }]), player, "you");
+    expect((await cite(["crash", "boxes"])).insights).toHaveLength(1);
+    expect((await cite(["tip", "boom"])).insights).toHaveLength(0);
   });
-  it("turns a reading into checked choices", async () => {
-    const { client } = pretend({ goal: 0, guests: 9_999, months_away: 60, share_they_pay: 50, cost_stated: null, clues: [] });
-    const { heard } = await readGoal(client, "short", "big wedding in five years");
-    expect(heard?.details).toEqual({ share: 50, months: 36 });
-    expect(heard?.notes).toHaveLength(2);
+  it("refuses evidence that does not exist", async () => {
+    const { insights, dropped } = await readInsights(pretend([{ ...good, based_on: ["crash", "horoscope"] }]), player, "you");
+    expect(insights).toHaveLength(0);
+    expect(dropped).toEqual(["it was not in the agreed format"]);
   });
 });

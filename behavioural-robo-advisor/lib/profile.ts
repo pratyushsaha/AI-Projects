@@ -2,7 +2,7 @@
 import { nervesState, patienceState } from "./experiments";
 import { answerTo, type Goal, type Household, LOAN_RATE, makeGoals, makeHousehold } from "./household";
 import type { Estimate } from "./goals";
-import { clamp, duration, roundTo, rupees } from "./money";
+import { clamp, roundTo, rupees } from "./money";
 import { chances, expected, mixForScore } from "./portfolio";
 import { signalsFor, UNEVEN } from "./signals";
 import { couldCut, habitsAfter, splitSpending } from "./spending";
@@ -105,7 +105,7 @@ export function assess(player: Player) {
   if (uneven) rules.push({ id: "uneven_income", text: `The simulated phone data shows income moving about ${signals.unevenness}% from month to month, so the emergency fund is 6 months and not 3.` });
   if (afford.score < willing) rules.push({ id: "afford_cap", text: `Risk was lowered from ${willing} to ${afford.score}, because the household cannot absorb more loss than that.` });
   if (strategy.bonusToLoan) rules.push({ id: "loan_first", text: `The loan costs ${LOAN_RATE * 100}% a year, more than any mix here is expected to earn, so half of each bonus goes to it.` });
-  rules.push({ id: "short_goal_safe", text: `No equity for the ${goals.short.name.toLowerCase()}, because it is only ${duration(goals.short.months)} away.` });
+  rules.push({ id: "short_goal_safe", text: `No equity for the ${goals.short.name.toLowerCase()}, because it is only ${goals.short.months / 12} years away.` });
 
   return { household, goals, signals, uneven, said, did, afford, mismatch, willing, final, mix, strategy, emergencyMonths, emergencyTarget, emergencyGap, extraSavings, rules, binding: (afford.score < willing ? "afford" : did.score < said ? "did" : "said") as "afford" | "did" | "said" };
 }

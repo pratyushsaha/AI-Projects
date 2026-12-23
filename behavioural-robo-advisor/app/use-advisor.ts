@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useRef } from "react";
-import { byKeywords, type Heard, settle, type Which } from "../lib/listen";
+import { type Insight, type Moment, plainInsights } from "../lib/insights";
 import { prewritten, type StepInput, type StepOutput } from "../lib/steps";
+import type { Player } from "../lib/types";
 
 export type Advice = StepOutput & { by: "AI" | "Prewritten"; rejected?: string; reason?: string };
-type Answer = { live: boolean; reason?: string; playId?: string; rejected?: string; output?: StepOutput; heard?: Heard | null };
-export type Listened = { heard: Heard | null; by: "AI" | "Code"; rejected?: string; reason?: string };
+type Answer = { live: boolean; reason?: string; playId?: string; rejected?: string; output?: StepOutput; insights?: Insight[] };
+export type Noticed = { insights: Insight[]; by: "AI" | "Prewritten"; rejected?: string; reason?: string };
 
 async function post(body: unknown): Promise<Answer> {
   try {
@@ -38,15 +39,15 @@ export function useAdvisor() {
     },
     [start],
   );
-  /** Reads a goal in the visitor's own words, or matches keywords if the AI is not available. */
-  const listen = useCallback(
-    async (which: Which, text: string): Promise<Listened> => {
+  /** Personal insights from the AI, or from rules if it is not available. */
+  const notice = useCallback(
+    async (player: Player, moment: Moment): Promise<Noticed> => {
       const { playId, reason } = await start();
-      const answer: Answer = playId ? await post({ step: "goal", which, text, playId }) : { live: false, reason };
-      if (answer.heard !== undefined) return { heard: answer.heard, by: "AI" };
-      return { heard: settle(which, byKeywords(which, text)), by: "Code", rejected: answer.rejected, reason: answer.reason };
+      const answer: Answer = playId ? await post({ step: "insight", moment, player, playId }) : { live: false, reason };
+      if (answer.insights?.length) return { insights: answer.insights, by: "AI", rejected: answer.rejected };
+      return { insights: plainInsights(player, moment), by: "Prewritten", rejected: answer.rejected, reason: answer.reason };
     },
     [start],
   );
-  return { start, ask, listen, reset };
+  return { start, ask, notice, reset };
 }

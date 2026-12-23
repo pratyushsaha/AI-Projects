@@ -6,16 +6,7 @@ const option = z.number().int().min(0).max(3);
 /** How far a visitor moved one of our estimates, in steps. */
 const nudge = z.number().int().min(-4).max(4);
 
-const Rupees = z.number().int().min(5_000).max(5_00_00_000).optional();
-/** Exact figures a visitor gave in their own words, after the rules checked them. The words themselves are never kept.
- * `budget` is their own part of the cost. `price` is the full cost, when they did not say how much of it is theirs. */
-export const DetailsSchema = z.strictObject({
-  short: z.strictObject({ months: z.number().int().min(6).max(36).optional(), guests: z.number().int().min(20).max(2_000).optional(), share: z.number().int().min(5).max(100).optional(), budget: Rupees, price: Rupees }),
-  long: z.strictObject({ budget: Rupees, price: Rupees }),
-});
-export type Details = z.infer<typeof DetailsSchema>;
-
-/** Every choice a visitor can make. */
+/** Every choice a visitor can make. There is no free text, so nothing typed can reach the AI. */
 export const DecisionsSchema = z.strictObject({
   bonus: z.enum(["invest", "save", "prepay", "spend"]).optional(),
   tip: z.enum(["big", "small", "ignore"]).optional(),
@@ -33,7 +24,6 @@ export const PlayerSchema = z.strictObject({
   seldom: z.array(Share).length(2),
   answers: z.array(AnswerSchema).max(16).refine((a) => new Set(a.map((x) => x.topic)).size === a.length, "Each topic once"),
   nudges: z.strictObject({ income: nudge, short: nudge, long: nudge }),
-  details: DetailsSchema.default({ short: {}, long: {} }),
   decisions: DecisionsSchema,
   reason: option.nullable(),
 });

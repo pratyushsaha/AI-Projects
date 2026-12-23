@@ -1,28 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { duration, rupees } from "../../lib/money";
+import { rupees } from "../../lib/money";
 import { assess, level, goalChances, monthlyNeeded, oddsText, PUSH_BACKS, type PushBack, pushBack, questionnaireOnly, replay } from "../../lib/profile";
 import { REASONS } from "../../lib/questions";
-import type { StepInput } from "../../lib/steps";
+import { ABOUT, type About, type StepInput } from "../../lib/steps";
 import type { Mix, Player, Trace } from "../../lib/types";
-import { asPushBack, type Kind } from "../../lib/steps";
 import { EVENT_NAME } from "../board";
 import type { Advice } from "../use-advisor";
 import { SpendingProfile } from "./spending";
 import Frontier from "./frontier";
-import { Words } from "./words";
+import Insights, { type Notice } from "./insights";
 import WorthChart from "./worth-chart";
 
 const PUSH_LIMIT = 2;
 
-export default function Result({ player, ask, log, onReason, onChange, onAgain }: { player: Player; ask: (input: StepInput) => Promise<Advice>; log: (part: string, entry: Trace) => void; onReason: (i: number) => void; onChange: () => void; onAgain: () => void }) {
+export default function Result({ player, ask, notice, log, onReason, onChange, onAgain }: { player: Player; ask: (input: StepInput) => Promise<Advice>; notice: Notice; log: (part: string, entry: Trace) => void; onReason: (i: number) => void; onChange: () => void; onAgain: () => void }) {
   const a = useMemo(() => assess(player), [player]);
   const lives = useMemo(() => replay(player), [player]);
   const waiting = a.mismatch && player.reason === null;
   const [question, setQuestion] = useState<Advice | null>(null);
   const [advice, setAdvice] = useState<Advice | null>(null);
-  const [pushes, setPushes] = useState<{ said: string; ask?: PushBack; mix?: Mix; advice: Advice | null }[]>([]);
+  const [pushes, setPushes] = useState<{ said: string; ask: PushBack; mix: Mix; advice: Advice | null }[]>([]);
   const did = useRef({ scored: false, mismatch: false, explained: false });
 
   useEffect(() => {
@@ -50,23 +49,19 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
     const reply = await ask({ step: "pushback", player, ask: kind });
     setPushes((list) => list.map((x) => (x.ask === kind ? { ...x, advice: reply } : x)));
   };
-  const pushWords = async (text: string) => {
-    setPushes((list) => [...list, { said: text, advice: null }]);
-    const reply = await ask({ step: "reply", player, text });
-    // The AI only sorts the message. The rules decide what it changes, exactly as for the buttons.
-    const kind = asPushBack(reply.kind);
-    const decided = kind && pushBack(player, kind);
-    log("Your push-back", { by: "Rule", text: decided ? decided.rule : KEPT[reply.kind ?? "question"] ?? "The plan stays the same." });
-    setPushes((list) => list.map((x) => (x.advice === null ? { ...x, ask: kind ?? undefined, mix: decided?.mix, advice: reply } : x)));
-  };
-
   const headline = !a.mismatch
     ? "Your words match your choices"
     : a.did.score < a.said ? "You sounded braver than you played" : "You played braver than you sounded";
-  const mix = pushes.findLast((p) => p.mix)?.mix ?? a.mix;
+  const mix = pushes.at(-1)?.mix ?? a.mix;
   const odds = useMemo(() => goalChances(player, lives.plan, mix), [player, lives, mix]);
   const invested = a.goals.long;
   const needed = Math.round(monthlyNeeded(invested.target, invested.months, mix) / 100) * 100;
+  const [asked, setAsked] = useState<{ about: About; said: string; advice: Advice | null }[]>([]);
+  const askAbout = async (about: About) => {
+    setAsked((list) => [...list, { about, said: ABOUT[about](player), advice: null }]);
+    const reply = await ask({ step: "answer", player, about });
+    setAsked((list) => list.map((x) => (x.about === about ? { ...x, advice: reply } : x)));
+  };
   const pushing = pushes.some((p) => !p.advice);
 
   return (
@@ -91,6 +86,7 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
         </div>
       ) : (
         <>
+          <Insights player={player} moment="you" title="What we noticed about you" notice={notice} />
           <div className="plan">
             <h2>The plan for this household</h2>
             <div aria-live="polite">{advice ? <Says advice={advice} /> : <p className="note">Writing the explanation</p>}</div>
@@ -106,7 +102,7 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
               {([[a.goals.short, odds.short], [a.goals.long, odds.long]] as const).map(([goal, o]) => (
                 <div key={goal.name}>
                   <strong>{cap(oddsText(o.chance))}</strong>
-                  <p><b>{goal.name}</b>, {rupees(goal.target)} in {duration(goal.months)}</p>
+                  <p><b>{goal.name}</b>, {rupees(goal.target)} in {goal.months / 12} years</p>
                   <p className="note">{o.chance < 60 ? `A budget of about ${rupees(Math.floor(o.likelyToday / 1000) * 1000)} in today's prices is safer. The plan reaches that in 3 of 4 tries.` : `In 3 of 4 tries, the plan reaches at least ${rupees(Math.floor(o.likely / 1000) * 1000)}.`}</p>
                 </div>
               ))}
@@ -120,17 +116,21 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
           </div>
 
           <div className="push">
-            <h2>Disagree?</h2>
-            {pushes.map((p, i) => (
-              <div key={i} className="exchange" aria-live="polite">
-                <p className="you">{p.said}</p>
-                {p.advice ? <Says advice={p.advice} /> : <p className="note">Checking the rules</p>}
+            <h2>Ask about your plan</h2>
+            <Talk list={asked} waiting="Looking at your choices" />
+            {asked.length < Object.keys(ABOUT).length && (
+              <div className="options">
+                {(Object.keys(ABOUT) as About[]).filter((k) => !asked.some((x) => x.about === k)).map((k) => <button key={k} disabled={!advice || asked.some((x) => !x.advice)} onClick={() => void askAbout(k)}>{ABOUT[k](player)}</button>)}
               </div>
-            ))}
+            )}
+          </div>
+
+          <div className="push">
+            <h2>Disagree?</h2>
+            <Talk list={pushes} waiting="Checking the rules" />
             {pushes.length < PUSH_LIMIT ? (
               <>
-              <Words key={pushes.length} label="Say it your way" example="My friend doubled his money in crypto, why can't I?" action="Send" busy={pushing || !advice} onSend={(t) => void pushWords(t)} />
-              <p className="note">Or tap one of these. You have {PUSH_LIMIT - pushes.length} left.</p>
+              <p className="note">Tell us what feels wrong. The rules decide what can change. You have {PUSH_LIMIT - pushes.length} left.</p>
               <div className="options">
                 {(Object.keys(PUSH_BACKS) as PushBack[]).filter((k) => !pushes.some((p) => p.ask === k)).map((k) => <button key={k} disabled={pushing || !advice} onClick={() => void push(k)}>{PUSH_BACKS[k]}</button>)}
               </div>
@@ -167,11 +167,15 @@ export default function Result({ player, ask, log, onReason, onChange, onAgain }
   );
 }
 
-const KEPT: Partial<Record<Kind, string>> = {
-  other_assets: "Only equity index, debt and gold funds are allowed, so the plan stays the same.",
-  distress: "Showed a helpline and left the plan alone.",
-  off_topic: "Not about the plan, so it got a fixed reply.",
-};
+function Talk({ list, waiting }: { list: { said: string; advice: Advice | null }[]; waiting: string }) {
+  return list.map((x) => (
+    <div key={x.said} className="exchange" aria-live="polite">
+      <p className="you">{x.said}</p>
+      {x.advice ? <Says advice={x.advice} /> : <p className="note">{waiting}</p>}
+    </div>
+  ));
+}
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Says({ advice }: { advice: Advice }) {

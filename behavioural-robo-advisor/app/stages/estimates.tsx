@@ -2,11 +2,11 @@
 
 import { type Estimate, SOURCES } from "../../lib/goals";
 import type { Household } from "../../lib/household";
-import { duration, rupees, shortRupees } from "../../lib/money";
+import { rupees } from "../../lib/money";
 import { monthlyNeeded } from "../../lib/profile";
 import { optionsOf, type Topic } from "../../lib/questions";
 import type { Signals } from "../../lib/signals";
-import type { Answer, Details } from "../../lib/types";
+import type { Answer } from "../../lib/types";
 
 const DEBT_ONLY = { equity: 0, debt: 100, gold: 0 };
 const MIDDLE = { equity: 45, debt: 40, gold: 15 };
@@ -28,9 +28,7 @@ export function MonthBar({ income, spending, loans }: { income: number; spending
 }
 
 /** Shows what the code took from each answer, once the section is over, with a way to correct it. */
-export function Reads({ topics, answers, details = {}, onChange }: { topics: readonly Topic[]; answers: readonly Answer[]; details?: Details["short"]; onChange: (topic: Topic) => void }) {
-  const named = details.budget ?? details.price;
-  const exact: Partial<Record<Topic, string>> = { ...(details.guests && { wedding_guests: `about ${details.guests.toLocaleString("en-IN")} guests, as you said` }), ...(details.share && { wedding_share: `you pay ${details.share}%, as you said` }) };
+export function Reads({ topics, answers, onChange }: { topics: readonly Topic[]; answers: readonly Answer[]; onChange: (topic: Topic) => void }) {
   return (
     <div className="reads">
       <h2>What we read between the lines</h2>
@@ -38,11 +36,10 @@ export function Reads({ topics, answers, details = {}, onChange }: { topics: rea
         {topics.flatMap((topic) => {
           const option = answers.find((a) => a.topic === topic)?.option;
           if (option === undefined) return [];
-          const reads = exact[topic] ?? optionsOf(topic)[option].reads!;
+          const reads = optionsOf(topic)[option].reads!;
           return [<li key={topic}><span>{optionsOf(topic)[option].label}</span><b>{reads}</b><button onClick={() => onChange(topic)} aria-label={`Change: ${reads}`}>Change</button></li>];
         })}
       </ul>
-      {named && <p className="note">You named an amount, so we started from {named >= 1_00_000 ? shortRupees(named) : rupees(named)}.</p>}
     </div>
   );
 }
@@ -80,7 +77,7 @@ export function CostCheck({ estimate, household, which, nudge, onNudge, children
       <Nudge id={`${which}-cost`} label="Adjust the amount" low="Smaller than that" high="Bigger than that" value={nudge} onChange={onNudge} />
       <dl className="figures">
         <div><dt>At today&apos;s prices</dt><dd>{rupees(estimate.today)}</dd></div>
-        <div><dt>In {duration(estimate.months)}, with prices rising</dt><dd>{rupees(estimate.target)}</dd></div>
+        <div><dt>In {estimate.months / 12} years, with prices rising</dt><dd>{rupees(estimate.target)}</dd></div>
         <div><dt>To save each month, roughly</dt><dd>{rupees(needed)}</dd></div>
         <div><dt>Left over in your month today</dt><dd>{rupees(spare)}</dd></div>
       </dl>
@@ -93,7 +90,7 @@ export function CostCheck({ estimate, household, which, nudge, onNudge, children
 
 const onTime = (days: number[]) => days.filter((d) => d === 0).length;
 /** What a phone could say about money habits, if its owner agreed. All of it is simulated. */
-export function PhoneSignals({ signals, uneven, months }: { signals: Signals; uneven: boolean; months: number }) {
+export function PhoneSignals({ signals, uneven, months, children }: { signals: Signals; uneven: boolean; months: number; children: React.ReactNode }) {
   const most = Math.max(...signals.income);
   return (
     <>
@@ -119,6 +116,7 @@ export function PhoneSignals({ signals, uneven, months }: { signals: Signals; un
         </div>
       </div>
       <p className="aside"><b>What we use it for:</b> {uneven ? `your income goes up and down, so the plan keeps ${months} months of spending in savings, and not 3.` : `your income is steady, so it does not change the plan. An uneven one would raise the emergency fund to 6 months.`} Late bills and app use change nothing here, because they would need testing first.</p>
+      {children}
     </>
   );
 }
