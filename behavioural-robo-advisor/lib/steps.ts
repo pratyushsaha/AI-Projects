@@ -1,138 +1,128 @@
 /** What each AI step is told, and what is shown if the AI is unavailable. Shared by the page and the server. */
-import { DID, inWords } from "./insights";
+import { CHAT, FALL, optionsOf, PROMPTS, type Topic } from "./chat";
+import { GOALS } from "./goals";
+import { chatLines } from "./insights";
+import { didIn } from "./life";
 import { rupees } from "./money";
-import { assess, goalChances, level, monthlySplit, oddsText, type PushBack, PUSH_BACKS, pushBack, replay } from "./profile";
-import { mixForScore, nextTo, type Year } from "./portfolio";
-import { allowedTopics, optionsOf, QUESTIONS, REASON_QUESTION, type Topic } from "./questions";
-import type { Mix, Player } from "./types";
+import { equityCap, mixFor, nextTo, type Year } from "./portfolio";
+import { assess, level, oddsFor, oddsText, saidText, thisMonth } from "./profile";
+import { KINDS, type Kind, type Player } from "./types";
 
-export type StepInput = { step: "question" | "mismatch" | "explain" | "portfolio"; player: Player } | { step: "pushback"; player: Player; ask: PushBack } | { step: "answer"; player: Player; about: About };
-export type StepOutput = { text: string; why: string; topic?: Topic };
-
-/** Questions a player can tap about their own plan. Each one is asked with their own figures. */
+/** Questions a player can tap about their own plan. */
 export const ABOUT = {
-  mix: (player: Player) => `Why only ${assess(player).mix.equity}% in equity?`,
-  mattered: () => "Which of my choices mattered most?",
+  mix: (player: Player) => `Why ${assess(player).mix.equity}% in shares?`,
+  chance: () => "How can I improve my chances?",
   this_month: () => "What should I do this month?",
 } as const;
 export type About = keyof typeof ABOUT;
+export type TextInput = { step: "portfolio"; player: Player } | { step: "answer"; player: Player; about: About };
 
-/** What the code knows about each question. The AI puts it in personal words, and it is shown as it is when live AI is off. */
-function workedOut(player: Player, about: About): string {
+/** The questions that accept typed words. Everything else is tapped. */
+export type ReadTopic = Topic | "fall" | "prompt_0" | "prompt_1";
+export type Heard = { option: number | null; heard: string; back: string };
+export function askedAs(topic: ReadTopic): { ask: string; about: string; options: readonly string[] } {
+  if (topic === "fall") return { ask: "Money for a goal falls by a fifth, four months before you need it. What would you do?", about: "how they react when a goal is at risk", options: FALL };
+  if (topic === "prompt_0" || topic === "prompt_1") { const p = PROMPTS[topic === "prompt_0" ? 0 : 1]; return { ask: p.ask, about: "what they might want money for", options: p.options.map((o) => o.label) }; }
+  return { ask: CHAT[topic].ask, about: CHAT[topic].about, options: optionsOf(topic).map((o) => o.label) };
+}
+/** With no AI to read it, a typed answer leads to no conclusion. */
+export const unread: Heard = { option: null, heard: "We'll leave this one open, and it won't change your plan.", back: "Thanks for telling me." };
+
+/** Replies to the two light prompts: a choice, typed words, or nothing if skipped. */
+export type Reply = { option: number | null; typed?: string };
+export type Idea = { kind: Kind; name: string; why: string };
+/** Suggestions picked by rules, from the choices tapped and who is at home. */
+export function plainIdeas(player: Player, replies: readonly Reply[]): Idea[] {
+  const tapped = replies.flatMap((r, i) => (r.option === null ? [] : (PROMPTS[i].options[r.option].kinds as readonly Kind[]).map((kind) => ({ kind, why: `You said: “${PROMPTS[i].options[r.option!].label}”.` }))));
+  const chat = (topic: Topic) => player.answers.find((a) => a.topic === topic)?.option;
+  const guesses: { kind: Kind; why: string }[] = [
+    ...(chat("weekend") === 0 ? [{ kind: "trip" as const, why: "You like going somewhere new." }] : []),
+    ...(chat("work") === 1 ? [{ kind: "business" as const, why: "You already run something of your own." }] : []),
+    ...(chat("work") === 3 ? [{ kind: "studies" as const, why: "You may be planning your next step." }] : []),
+    ...(chat("home") === 3 ? [{ kind: "child" as const, why: "You live with family." }] : []),
+    ...(chat("home") === 1 ? [{ kind: "home" as const, why: "You share a flat today." }] : []),
+    { kind: "trip", why: "A near goal makes saving easier to stick to." },
+    { kind: "freedom", why: "Useful whatever you decide later." },
+  ];
+  const seen = new Set<Kind>();
+  return [...tapped, ...guesses].filter((g) => !seen.has(g.kind) && seen.add(g.kind)).slice(0, 3).map((g) => ({ ...g, name: GOALS[g.kind].name }));
+}
+export const ideaFacts = (player: Player, replies: readonly Reply[]) => ({
+  their_replies: replies.map((r, i) => ({ asked: PROMPTS[i].ask, answer: r.typed ?? (r.option === null ? "skipped" : PROMPTS[i].options[r.option].label), typed: r.typed !== undefined })),
+  earlier_chat: chatLines(player).filter((l) => l.understood).map((l) => ({ asked: CHAT[l.topic].ask, understood: l.understood })),
+  kinds: KINDS.filter((k) => k !== "other").map((kind) => ({ kind, means: `${GOALS[kind].name}: ${GOALS[kind].hint}` })),
+});
+
+const LIMIT = { afford: "what they can afford to lose", did: "how they behaved when money moved", said: "what they said about risk", own: "the level they chose themselves" };
+const WHY = { afford: "what you can afford to lose sets the limit", did: "how you played when money moved sets the limit", said: "your own answers set the limit", own: "you chose this level yourself" };
+
+/** Risk against return in words. */
+export function portfolioText(player: Player): string {
   const a = assess(player);
-  if (about === "mix") {
-    const lead = { afford: `What the household can afford set the limit: ${a.afford.months.toFixed(1)} months of spending saved, and EMIs taking ${Math.round(a.afford.emiShare * 100)}% of income.`, did: `What you did set the limit: in the game you ${DID.crash[player.decisions.crash ?? "hold"]}.`, said: `What you said set the limit: your answers point to ${level(a.said)} risk.` }[a.binding];
-    return `${lead} That puts ${a.mix.equity}% of the long-term money in equity. The money for the ${inWords(a.goals.short.name)} stays out of it altogether.`;
-  }
-  if (about === "mattered") {
-    const top = replay(player).effects.sort((x, y) => Math.abs(y.effect) - Math.abs(x.effect))[0];
-    return top ? `You ${(DID[top.id] as Record<string, string>)[player.decisions[top.id]!]}, and that moved your result most. It ${top.effect < 0 ? "cost" : "earned"} ${rupees(Math.abs(top.effect))} compared with the steady choice in the same markets. In another market it could have gone the other way.` : "You made the steady choice at every stop, so no single decision moved your result. That is the main thing to repeat.";
-  }
-  if (a.afford.spare <= 0) return "Nothing is left over this month, so start with spending or the EMI. The goals can wait until there is some room.";
-  const { now, later, spare } = monthlySplit(player, a.mix);
-  const [near, big] = [inWords(a.goals.short.name), inWords(a.goals.long.name)];
-  if (now) return `Of the ${rupees(spare)} left over, put ${now.near ? `${rupees(now.savings)} into emergency savings and ${rupees(now.near)} towards the ${near}` : "all of it into emergency savings"}. Do it on payday, before it can be spent. The ${big} starts once the fund has ${rupees(a.emergencyGap)} more.`;
-  return `The emergency fund is full, so put ${rupees(later.near)} towards the ${near} and ${rupees(spare - later.near)} towards the ${big}. Do it on payday, before it can be spent.`;
+  const { here, there, up } = nextTo(a.mix);
+  const lost = (y: Year) => (y.bad > 0 ? `lose ${rupees(y.bad)}` : "break even");
+  const capped = a.pots.every((p) => mixFor(a.final, p.years).equity >= equityCap(p.years));
+  return `You're here because ${capped ? "your dates are close, so there is little time to recover from a fall" : WHY[a.binding]}. For every ₹1,00,000, a typical year might add ${rupees(here.typical)}, and a bad one might ${lost(here)}. ${up ? "One step up" : "One step down"}, that would be ${rupees(there.typical)} and ${there.bad > 0 ? `a ${rupees(there.bad)} loss` : "breaking even"}.`;
 }
 
-const chosen = (player: Player) => player.answers.map((a) => ({ about: QUESTIONS[a.topic].about, answer: optionsOf(a.topic)[a.option].label, meaning: optionsOf(a.topic)[a.option].reads }));
-const LIMIT = { afford: "what the household can afford", did: "how they behaved", said: "what they said" };
-
-export function factsFor(input: StepInput): Record<string, unknown> {
-  const { player } = input;
-  if (input.step === "question") {
-    const topics = allowedTopics(player.answers.map((a) => a.topic));
-    return { answers_so_far: chosen(player), topics_you_may_choose: topics.map((id) => ({ id, about: QUESTIONS[id].about, fixed_answer_options: optionsOf(id).map((o) => o.label) })) };
-  }
+/** The fewest extra years, up to ten, that bring a goal within reach of what is left over. Null if none do. */
+export function moreTime(player: Player): { name: string; years: number; chance: string } | null {
   const a = assess(player);
-  const d = player.decisions;
+  const target = [...a.goalPots].sort((x, y) => y.need - x.need)[0];
+  if (!target || a.short < 100) return null;
+  const index = Number(target.id.slice(4));
+  for (const extra of [1, 2, 3, 4, 5, 7, 10]) {
+    if (target.years + extra > 30) return null;
+    const later = { ...player, goals: player.goals.map((g, i) => (i === index ? { ...g, years: g.years + extra } : g)) };
+    if (assess(later).short < 100) return { name: target.name, years: extra, chance: oddsText(oddsFor(later).find((o) => o.pot.id === target.id)!.chance) };
+  }
+  return null;
+}
+
+/** What the code knows about each question. The AI puts it in personal words, and it is shown as it is when live AI is off. */
+export function workedOut(player: Player, about: About): string {
+  const a = assess(player);
+  if (about === "mix") {
+    const soon = a.goalPots.filter((p) => p.years <= 3).map((p) => `“${p.name}”`);
+    return `Mainly because ${WHY[a.binding]}. ${soon.length ? `Money for ${soon.join(" and ")} stays out of shares, because it's needed soon. ` : ""}Shares grow the most over many years, but they also fall the hardest.`;
+  }
+  if (about === "chance") {
+    const more = moreTime(player);
+    if (more) return `Give “${more.name}” ${more.years} more ${more.years === 1 ? "year" : "years"}, and its chance becomes ${more.chance} with what you save now. A smaller budget or a pay rise works too. More risk is not a safe shortcut.`;
+    if (a.short >= 100) return `Your goals need about ${rupees(Math.round(a.needed / 100) * 100)} a month and ${rupees(Math.max(0, a.spare))} is left over, so more time alone won't close the gap. Start with a smaller budget for the biggest goal.`;
+    return a.safetyGap > 0 ? "You save enough for your goals. Keep going when a surprise comes, and let the safety money take the hit." : "You already save enough. Raise the amount a little with each pay rise, and leave the money alone when markets fall.";
+  }
+  if (a.spare <= 0) return "Nothing is left over this month, so start with spending or the EMI. Your goals can wait until there is some room.";
+  const lines = thisMonth(a).filter((l) => l.id !== "free");
+  return `Of the ${rupees(a.spare)} left over, put ${lines.map((l) => `${rupees(l.amount)} into “${l.name}”`).join(", ").replace(/, ([^,]*“[^”]*”)$/, " and $1")}. Do it on payday, before it can be spent.`;
+}
+
+export function factsFor(input: TextInput): Record<string, unknown> {
+  const { player } = input;
+  const a = assess(player);
   const facts: Record<string, unknown> = {
-    what_they_said: { risk_level: level(a.said), answers: chosen(player) },
+    what_they_said: { risk_level: level(a.said), about_risk: saidText(player), ...(player.fall === null ? {} : { if_a_goal_fell_short: FALL[player.fall] }) },
     what_they_did: {
-      risk_level: level(a.did.score),
-      when_equity_crashed: DID.crash[d.crash ?? "hold"],
-      when_a_friend_shared_a_hot_tip: DID.tip[d.tip ?? "ignore"],
-      when_markets_boomed: DID.boom[d.boom ?? "rebalance"],
-      boxes_opened_out_of_100: player.boxes,
-      invested_when_seeing_every_result: `${a.did.nerves.watching}%`,
-      invested_when_seeing_every_third_result: `${a.did.nerves.away}%`,
+      risk_level: level(a.acted),
+      boxes_opened_out_of_100: a.did.box,
+      moves_as_shares_fell_in_the_game: a.did.fall.map((m) => ({ sell: "sold", hold: "held on", add: "added money" })[m]).join(", then "),
+      ...(player.life.crash ? { later_when_shares_fell: didIn(player.life, "crash") } : {}),
     },
-    simulated_household: {
-      risk_it_can_afford: level(a.afford.score),
-      earns_each_month: rupees(a.household.income),
-      income_is_uneven: a.uneven,
-      emi: rupees(a.household.emi),
-      emi_share_of_income: `${Math.round(a.afford.emiShare * 100)}%`,
-      savings: rupees(a.household.savings),
-      months_of_spending_saved: a.afford.months.toFixed(1),
-      left_over_each_month: rupees(a.afford.spare),
-    },
+    what_they_can_afford: { risk_level: level(a.afford.score), left_over_each_month: rupees(a.spare), months_of_spending_saved: a.afford.months.toFixed(1), income_goes_up_and_down: a.afford.uneven, family_relies_on_them: a.afford.reliedOn },
+    goals: a.goalPots.length ? oddsFor(player, a).filter((o) => o.pot.goal).map((o) => ({ name: o.pot.name, years: o.pot.years, needs_a_month: rupees(Math.round(o.pot.need / 100) * 100), chance_of_reaching_it: oddsText(o.chance) })) : `No set goal. They want money to grow for ${a.pots[0].years} years`,
+    what_set_the_risk_level: LIMIT[a.binding],
+    whole_mix: { shares: `${a.mix.equity}%`, deposits_and_bonds: `${a.mix.debt}%`, gold: `${a.mix.gold}%` },
   };
-  if (input.step === "mismatch") return facts;
   if (input.step === "portfolio") {
     const { here, there, up } = nextTo(a.mix);
-    const year = (y: Year) => ({ mix: { equity_index: `${y.mix.equity}%`, debt: `${y.mix.debt}%`, gold: `${y.mix.gold}%` }, a_typical_year_adds: rupees(y.typical), a_bad_year_about_1_in_20: y.bad > 0 ? `loses ${rupees(y.bad)}` : "roughly breaks even" });
-    facts.what_set_the_risk_level = LIMIT[a.binding];
+    const year = (y: Year) => ({ shares: `${y.mix.equity}%`, a_typical_year_adds: rupees(y.typical), a_bad_year_about_1_in_20: y.bad > 0 ? `loses ${rupees(y.bad)}` : "roughly breaks even" });
     facts.for_every_rupees_1_00_000_invested = { their_mix: year(here), [up ? "one_step_up" : "one_step_down"]: year(there) };
-    if (up) facts.would_the_rules_allow_the_step_up = there.mix.equity <= mixForScore(a.afford.score).equity ? "Yes, the household could afford it" : "No, the household cannot afford that much loss";
-    facts.long_term_goal = a.goals.long.name;
-    facts.code_worked_out = portfolioText(player, a.mix);
-    return facts;
-  }
-  const odds = goalChances(player, replay(player).plan, a.mix);
-  facts.plan = {
-    long_term_mix: { equity_index: `${a.mix.equity}%`, debt: `${a.mix.debt}%`, gold: `${a.mix.gold}%` },
-    short_term_goal: `${a.goals.short.name}, in debt and savings only`,
-    chance_of_reaching_short_term_goal: oddsText(odds.short.chance),
-    long_term_goal: a.goals.long.name,
-    chance_of_reaching_long_term_goal: oddsText(odds.long.chance),
-    emergency_fund_target: `${rupees(a.emergencyTarget)} (${a.emergencyMonths} months of spending)`,
-    still_to_save_for_it: rupees(a.emergencyGap),
-    rules_applied: a.rules.map((r) => r.text),
-    what_set_the_risk_level: LIMIT[a.binding],
-  };
-  if (input.step === "pushback") {
-    const p = pushBack(player, input.ask);
-    facts.they_now_say = PUSH_BACKS[input.ask];
-    facts.what_the_rules_decided = p.rule;
-    facts.mix_after = { equity_index: `${p.mix.equity}%`, debt: `${p.mix.debt}%`, gold: `${p.mix.gold}%` };
-    Object.assign(facts, p.facts);
-  }
-  if (input.step === "answer") {
+    facts.code_worked_out = portfolioText(player);
+  } else {
     facts.they_ask = ABOUT[input.about](player);
     facts.code_worked_out = workedOut(player, input.about);
   }
   return facts;
 }
-
-/** Risk against return in words, for a mix that may have changed after a push-back. */
-export function portfolioText(player: Player, mix: Mix): string {
-  const { here, there, up } = nextTo(mix);
-  const lost = (y: Year) => (y.bad > 0 ? `could lose ${rupees(y.bad)}` : "would roughly break even");
-  const why = { afford: "what your household can afford sets the limit", did: "your choices in the game set the limit", said: "your own answers set the limit" }[assess(player).binding];
-  return `You sit here because ${why}. For every ₹1,00,000 invested, a typical year might add ${rupees(here.typical)}, and a bad one ${lost(here)}. ${up ? "One step up" : "One step down"}, a typical year might add ${rupees(there.typical)}, ${up ? "but" : "and"} a bad one ${lost(there)}.`;
-}
-
-/** Written by hand or built from the figures. The page says it was worked out from the player's numbers, and never calls it AI. */
-export function prewritten(input: StepInput): StepOutput {
-  const { player } = input;
-  if (input.step === "question") {
-    const topic = allowedTopics(player.answers.map((a) => a.topic))[0];
-    return { topic, text: QUESTIONS[topic].question, why: "This is the next question in the standard order." };
-  }
-  const a = assess(player);
-  if (input.step === "mismatch") return { text: REASON_QUESTION, why: `The answers point to ${level(a.said)} risk and the choices to ${level(a.did.score)} risk.` };
-  if (input.step === "pushback") {
-    const p = pushBack(player, input.ask);
-    return { text: p.rule, why: "The rules decide what can change." };
-  }
-  if (input.step === "portfolio") return { text: portfolioText(player, a.mix), why: "Built from the curve and the scores." };
-  if (input.step === "answer") return { text: workedOut(player, input.about), why: "Built from your own choices and figures." };
-  const lead = {
-    afford: "The household's finances set the limit here, not your nerves.",
-    did: "Your choices in the game were more careful than your answers, so the plan leans towards them.",
-    said: "Your answers were more careful than your choices, so the plan does not push you further than you asked.",
-  }[a.binding];
-  const start = a.emergencyGap > 0 ? ` Start by saving ${rupees(a.emergencyGap)} more for emergencies.` : "";
-  return { text: `${lead}${start} After that, long-term money goes ${a.mix.equity}% to an equity index, ${a.mix.debt}% to debt and ${a.mix.gold}% to gold.`, why: "Built from the scores and rules." };
-}
+/** Built from the figures. The page says it was worked out from the player's numbers, and never calls it AI. */
+export const plainText = (input: TextInput) => (input.step === "portfolio" ? portfolioText(input.player) : workedOut(input.player, input.about));

@@ -39,6 +39,14 @@ export const FRONTIER: readonly Point[] = (() => {
 export const riskBudget = (score: number) => 0.03 + (0.12 * Math.min(100, Math.max(0, score))) / 100;
 export const bestMix = (budget: number): Mix => (FRONTIER.findLast((p) => p.risk <= budget + 1e-9) ?? FRONTIER[0]).mix;
 export const mixForScore = (score: number) => bestMix(riskBudget(score));
+/** Money needed soon stays out of equity. After three years the cap rises by 12 points a year, up to the overall limit. */
+export const equityCap = (years: number) => (years <= 3 ? 0 : Math.min(100 - LIMITS.leastDebt, (years - 2) * 12));
+/** The best mix for a goal: within the player's risk level, and safe enough for the time left. */
+export function mixFor(score: number, years: number): Mix {
+  const cap = equityCap(years);
+  if (cap === 0) return { equity: 0, debt: 100, gold: 0 };
+  return (FRONTIER.findLast((p) => p.risk <= riskBudget(score) + 1e-9 && p.mix.equity <= cap) ?? FRONTIER[0]).mix;
+}
 
 const LAKH = 1_00_000;
 const hundred = (n: number) => Math.round(n / 100) * 100;
@@ -60,25 +68,23 @@ export const swingUnmixed = (mix: Mix) => ASSETS.reduce((sum, a) => sum + (mix[a
 
 /** Selling to rebalance comes last, once a part has drifted by more than this many points. */
 export const DRIFT_LIMIT = 5;
-/** ₹1,00,000 in a mix after equity has run ahead by 7 points, and what would move to put it back. */
-export function rebalanceExample(mix: Mix) {
-  const grown = Math.min(mix.equity + DRIFT_LIMIT + 2, 97) / 100;
-  const others = ((100 - mix.equity) / 100) * LAKH;
-  const total = others / (1 - grown);
-  const now = { equity: total * grown, debt: (mix.debt / 100) * LAKH, gold: (mix.gold / 100) * LAKH };
-  const toGold = hundred((mix.gold / 100) * total - now.gold);
-  const toDebt = hundred((mix.debt / 100) * total - now.debt);
-  const share = (n: number) => Math.round((n / total) * 100);
-  const drifted: Mix = { equity: share(now.equity), gold: share(now.gold), debt: 100 - share(now.equity) - share(now.gold) };
-  return { drifted, total: hundred(total), sell: toDebt + toGold, toDebt, toGold };
-}
-
 const PATHS = 1_000;
-/** Tries 1,000 random markets with the same monthly savings (a minus is money taken out). Returns the chance of getting within 2% of the target or better, and what 3 in 4 of them reach. */
-export function chances(savings: readonly number[], mix: Mix, target: number, seed: number) {
+/** Tries 1,000 random markets with the same monthly savings. Returns what each one ends with, smallest first. */
+export function futures(savings: readonly number[], mix: Mix, seed: number): number[] {
   const next = random(seed, "chances");
   const sigma = volatility(mix) / Math.sqrt(12);
   const drift = expected(mix) / 12 - sigma ** 2 / 2;
-  const ends = Array.from({ length: PATHS }, () => savings.reduce((pot, saved) => Math.max(0, pot + saved) * Math.exp(drift + sigma * normal(next)), 0)).sort((a, b) => a - b);
-  return { chance: Math.round((ends.filter((e) => e >= target * 0.98).length / PATHS) * 100), likely: ends[PATHS / 4] };
+  return Array.from({ length: PATHS }, () => savings.reduce((pot, saved) => (pot + saved) * Math.exp(drift + sigma * normal(next)), 0)).sort((a, b) => a - b);
+}
+/** The chance, in percent, of getting within 2% of the target or better. */
+export const chanceOf = (ends: readonly number[], target: number) => Math.round((ends.filter((e) => e >= target * 0.98).length / ends.length) * 100);
+/** What 3 in 4 markets reach. */
+export const likelyIn = (ends: readonly number[]) => ends[Math.floor(ends.length / 4)];
+/** The mix of everything together, weighted by how much money goes to each part. */
+export function blend(parts: readonly { mix: Mix; weight: number }[]): Mix {
+  const total = parts.reduce((sum, p) => sum + p.weight, 0);
+  if (total <= 0) return parts.at(-1)?.mix ?? { equity: 0, debt: 100, gold: 0 };
+  const of = (asset: keyof Mix) => Math.round(parts.reduce((sum, p) => sum + p.mix[asset] * p.weight, 0) / total);
+  const [equity, gold] = [of("equity"), of("gold")];
+  return { equity, gold, debt: 100 - equity - gold };
 }

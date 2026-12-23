@@ -1,6 +1,6 @@
 {
   "name": "behavioural-robo-advisor",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,8 +16,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
-    "@fontsource-variable/baloo-2": "^5.3.1",
-    "@fontsource/mukta": "^5.3.1",
+    "@fontsource-variable/anek-latin": "^5.3.1",
     "@upstash/redis": "^1.41.1",
     "next": "^16.5.3",
     "react": "^19.3.1",

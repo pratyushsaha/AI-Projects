@@ -1,12 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/baloo-2";
-import "@fontsource/mukta/400.css";
-import "@fontsource/mukta/600.css";
+import "@fontsource-variable/anek-latin";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Nerve check: a behavioural robo-advisor",
-  description: "Play three experiments and ten simulated years of money, then see whether what you say about risk matches what you do and what a household can afford.",
+  description: "Chat a little, play three short games, and get a portfolio that fits your life. Then see how it copes when life happens.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 

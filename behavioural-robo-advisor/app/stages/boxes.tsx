@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { bombAt, bombPayout, PER_BOX } from "../../lib/experiments";
 import { rupees } from "../../lib/money";
+import { Title } from "../parts";
 
-export default function Boxes({ seed, onDone }: { seed: number; onDone: (boxes: number) => void }) {
+export default function Boxes({ seed, onDone, onBack }: { seed: number; onDone: (boxes: number) => void; onBack: () => void }) {
   const [opened, setOpened] = useState(0);
   const [phase, setPhase] = useState<"ready" | "running" | "stopped">("ready");
   const [typed, setTyped] = useState(40);
@@ -15,48 +16,21 @@ export default function Boxes({ seed, onDone }: { seed: number; onDone: (boxes: 
     const timer = setInterval(() => setOpened((n) => Math.min(100, n + 1)), 170);
     return () => clearInterval(timer);
   }, [phase]);
-  useEffect(() => {
-    if (opened === 100) setPhase("stopped");
-  }, [opened]);
+  useEffect(() => { if (opened === 100) setPhase("stopped"); }, [opened]);
 
-  const hit = opened >= bomb;
+  const lost = opened >= bomb;
   return (
-    <section className="stage two">
-      <div>
-        <p className="step">Experiment 1 of 3</p>
-        <h1 tabIndex={-1}>Stop before the bomb</h1>
-        <p>Boxes open one by one, and each adds {rupees(PER_BOX)} of pretend money. One of the 100 hides a bomb. You only find out where it was after you stop. If you opened it, you lose everything.</p>
-        {phase === "ready" && (
-          <div className="actions">
-            <button className="primary" onClick={() => setPhase("running")}>Start opening boxes</button>
-            <details>
-              <summary>Prefer to pick a number?</summary>
-              <label htmlFor="box-count">Boxes to open: <b>{typed}</b></label>
-              <input id="box-count" type="range" min={0} max={100} value={typed} onChange={(e) => setTyped(Number(e.target.value))} />
-              <button onClick={() => { setOpened(typed); setPhase("stopped"); }}>Open {typed}</button>
-            </details>
-          </div>
-        )}
-        {phase === "running" && (
-          <div className="actions">
-            <p className="big">{rupees(opened * PER_BOX)}</p>
-            <button className="primary stop" onClick={() => setPhase("stopped")}>Stop now</button>
-          </div>
-        )}
-        {phase === "stopped" && (
-          <div className="actions" role="status">
-            <p className="big">{rupees(bombPayout(seed, opened))}</p>
-            <p>{hit ? `The bomb was in box ${bomb}. You opened ${opened}, so it is all gone.` : `The bomb was in box ${bomb}. You stopped at ${opened} and keep the money.`} Only where you stopped counts, not your luck.</p>
-            <button className="primary" onClick={() => onDone(opened)}>Next experiment</button>
-          </div>
-        )}
-      </div>
-      <div className="boxes" aria-hidden="true">
-        {Array.from({ length: 100 }, (_, i) => {
-          const n = i + 1;
-          const isBomb = phase === "stopped" && n === bomb;
-          return <span key={n} className={isBomb ? "bomb" : n <= opened ? "open" : ""}>{isBomb ? <svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="8" /><path d="M16 8l3-3m0 0l3-1m-3 1l1-3" /></svg> : null}</span>;
-        })}
+    <section className="play">
+      <div className="play-in two">
+        <div>
+          <Title>{phase === "stopped" ? (lost ? "Gone!" : "You kept it") : "Stop in time"}</Title>
+          {phase === "ready" && <><p className="lead">Each box adds {rupees(PER_BOX)}. One of the 100 hides a bomb, and if you’ve opened it, you lose it all. You only find out after you stop.</p>
+            <div className="nav"><button onClick={onBack}>Back</button><button className="primary" onClick={() => setPhase("running")}>Start opening</button></div>
+            <details><summary>Rather pick a number?</summary><label htmlFor="count">Open <b>{typed}</b> boxes</label><input id="count" type="range" min={0} max={100} value={typed} style={{ "--at": `${typed}%` } as React.CSSProperties} onChange={(e) => setTyped(Number(e.target.value))} /><button onClick={() => { setOpened(typed); setPhase("stopped"); }}>Open {typed}</button></details></>}
+          {phase === "running" && <><p className="figure">{rupees(opened * PER_BOX)}</p><button className="primary stop" onClick={() => setPhase("stopped")}>Stop now</button></>}
+          {phase === "stopped" && <div role="status"><p className="figure">{rupees(bombPayout(seed, opened))}</p><p className="lead">The bomb was in box {bomb}, and you opened {opened}.</p><div className="nav"><button className="primary" onClick={() => onDone(opened)}>Done</button></div></div>}
+        </div>
+        <div className="boxes" aria-hidden="true">{Array.from({ length: 100 }, (_, i) => i + 1).map((n) => <span key={n} className={phase === "stopped" && n === bomb ? "bomb" : n <= opened ? "open" : ""} />)}</div>
       </div>
     </section>
   );

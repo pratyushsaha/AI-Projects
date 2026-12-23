@@ -1,194 +1,210 @@
 /** Scores, rules and the plan. All of it is plain code: the AI cannot change a number here. */
-import { nervesState, patienceState } from "./experiments";
-import { answerTo, type Goal, type Household, LOAN_RATE, makeGoals, makeHousehold } from "./household";
-import type { Estimate } from "./goals";
+import { SAY } from "./chat";
+import { calmIn, nervesState } from "./experiments";
+import { targetsOf } from "./goals";
+import { isReliedOn, isUneven, moneyOf, spendingOf, suggestedMonths } from "./household";
 import { clamp, roundTo, rupees } from "./money";
-import { chances, expected, mixForScore } from "./portfolio";
-import { signalsFor, UNEVEN } from "./signals";
-import { couldCut, habitsAfter, splitSpending } from "./spending";
-import type { Topic } from "./questions";
-import { type Life, simulate, STEADY, type Strategy } from "./simulate";
-import type { Answer, EventId, Mix, Player, Trace } from "./types";
+import { blend, chanceOf, futures, likelyIn, mixFor } from "./portfolio";
+import type { Goal, Mix, Player } from "./types";
 
 export const MISMATCH = 20;
 export type Level = "low" | "medium" | "high";
 export const level = (score: number): Level => (score < 35 ? "low" : score < 65 ? "medium" : "high");
 
-/** What the visitor said, 0 to 100. */
-export function saidScore(answers: readonly Answer[]): number {
-  const stated = [15, 40, 65, 90][answerTo(answers, "stated_risk") ?? 1];
-  const others = ([["extra_money", [20, 35, 60, 95]], ["fall_before_goal", [5, 45, 75, 65]], ["experience", [15, 25, 45, 80]]] as const).flatMap(([topic, scores]) => {
-    const option = answerTo(answers, topic);
-    return option === undefined ? [] : [scores[option]];
-  });
-  const each = 0.2;
-  return Math.round(stated * (1 - each * others.length) + others.reduce((sum: number, x) => sum + x * each, 0));
+/** What the player said, 0 to 100. Safe answers score low, and answers that leave money invested score high. */
+export function saidScore(player: Pick<Player, "say" | "fall">): number {
+  const stated = [15, 40, 65, 90][player.say ?? 1];
+  if (player.fall === null) return stated;
+  // In the order of FALL: move to safety, wait, add money, spend less.
+  return Math.round(0.65 * stated + 0.35 * [10, 80, 70, 45][player.fall]);
 }
+export const saidText = (player: Player) => SAY[player.say ?? 1];
 
-/** What the visitor did, 0 to 100. Staying calm in a fall counts for more than taking a bet. */
+/** What the player did in the games, 0 to 100. Staying calm in a fall counts for more than taking a bet. */
 export function didScore(player: Player) {
-  const nerves = nervesState(player.often, player.seldom);
-  const { tip = "ignore", crash = "hold", boom = "rebalance" } = player.decisions;
-  const boldness = Math.round(0.35 * player.boxes + 0.35 * nerves.average + 0.15 * { big: 95, small: 60, ignore: 30 }[tip] + 0.15 * { all_in: 95, leave: 55, rebalance: 40 }[boom]);
-  const calm = Math.round(0.7 * { sell: 5, pause: 35, hold: 80, buy: 95 }[crash] + 0.3 * nerves.steadiness);
-  return { score: Math.round(0.4 * boldness + 0.6 * calm), boldness, calm, patience: patienceState(player.patience).score, nerves };
+  const counted = <T,>(tries: readonly T[]) => (player.useLatest ? tries.at(-1) : tries[0]);
+  const { boxes, coins, crash } = player.games;
+  const [box, coin, fall] = [counted(boxes), counted(coins), counted(crash)];
+  const played = box !== undefined && coin !== undefined && fall !== undefined;
+  const nerves = nervesState(coin?.often ?? [50], coin?.seldom ?? [50]);
+  const bold = Math.round(((box ?? 50) + nerves.average) / 2);
+  const calm = Math.round(0.75 * (fall ? calmIn(fall) : 50) + 0.25 * nerves.steadiness);
+  return { played, score: Math.round(0.4 * bold + 0.6 * calm), bold, calm, box: box ?? 0, nerves, fall: fall ?? [] };
 }
 
-/** What the household can afford to lose, 0 to 100. */
-export function affordScore(household: Household, answers: readonly Answer[]) {
-  const outgo = household.expenses + household.emi;
-  const months = household.savings / outgo;
-  const emiShare = household.emi / household.income;
-  const spareShare = (household.income - outgo) / household.income;
-  const dependents = answerTo(answers, "who_calls") === 0;
-  const score = clamp(Math.round(40 * clamp(months / 6, 0, 1) + 30 * clamp((0.5 - emiShare) / 0.4, 0, 1) + 30 * clamp(spareShare / 0.4, 0, 1) - (dependents ? 10 : 0)));
-  return { score, months, emiShare, spare: household.income - outgo, dependents };
+/** How the player reacted to markets in "Life happens", 0 to 100. Null until they have lived through the crash. */
+export function liveScore({ life }: Pick<Player, "life">): number | null {
+  if (!life.crash) return null;
+  const crash = { sell: 5, wait: 35, keep: 80, buy: 95 }[life.crash];
+  return Math.round(0.8 * crash + 0.2 * { rebalance: 60, leave: 60, more: 90 }[life.rally ?? "rebalance"]);
 }
 
-const SHORT_GOAL_MIX: Mix = { equity: 0, debt: 100, gold: 0 };
-
-/** The near goal gets the share of spare money it needs, within limits, so the long goal is never starved or forced to wait. */
-function shortShare(household: Household, short: Goal) {
-  const spare = Math.max(1, household.income - household.expenses - household.emi);
-  return clamp(monthlyNeeded(short.target, short.months, SHORT_GOAL_MIX) / spare, 0.2, 0.7);
+/** What they can afford to lose, 0 to 100, from their own month. */
+export function affordScore(player: Pick<Player, "answers" | "money">) {
+  const money = moneyOf(player);
+  const spending = spendingOf(money);
+  const months = money.savings / Math.max(1, spending);
+  const emiShare = money.parts.emi / money.income;
+  const spare = money.income - spending;
+  const reliedOn = isReliedOn(player.answers);
+  const uneven = isUneven(player.answers);
+  const full = clamp(Math.round(45 * clamp(months / 6, 0, 1) + 25 * clamp((0.5 - emiShare) / 0.4, 0, 1) + 30 * clamp(spare / money.income / 0.4, 0, 1) - (reliedOn ? 10 : 0) - (uneven ? 10 : 0)));
+  // With less than a month saved, one bad week could force a sale, whatever else looks fine.
+  const score = months < 1 ? Math.min(30, full) : full;
+  return { score, months, emiShare, spare, spending, reliedOn, uneven };
 }
 
-/** What a questionnaire-only advisor would do. The game starts with this, and the evaluation uses it as the baseline. */
-export function questionnaireOnly(player: Player): Strategy {
-  const household = makeHousehold(player);
-  const mix = mixForScore(saidScore(player.answers));
-  return { long: mix, short: mix, emergencyMonths: 0, shortShare: shortShare(household, makeGoals(household, player).short), bonusToLoan: 0 };
+/** Savings are assumed to grow with pay, 5% a year. */
+export const RAISE = 0.05;
+const stepUp = (month: number) => (1 + RAISE) ** Math.floor(month / 12);
+const cache = new Map<string, { perMonth: number; perLump: number }>();
+/** What 3 in 4 markets make of ₹1 a month, and of ₹1 put in on the first day. */
+function growth(mix: Mix, months: number) {
+  const key = `${mix.equity}/${mix.gold}/${months}`;
+  const known = cache.get(key);
+  if (known) return known;
+  const monthly = Array.from({ length: months }, (_, m) => stepUp(m));
+  const made = { perMonth: likelyIn(futures(monthly, mix, 7)), perLump: likelyIn(futures([1, ...Array<number>(months - 1).fill(0)], mix, 7)) };
+  cache.set(key, made);
+  return made;
 }
+/** The first month's saving that reaches a target in 3 of 4 markets. It then rises 5% a year. */
+export const monthlyNeeded = (target: number, years: number, mix: Mix, lump = 0) => { const g = growth(mix, years * 12); return Math.max(0, (target - lump * g.perLump) / g.perMonth); };
+/** What one goal would need a month at the player's risk level. */
+export const goalNeeds = (player: Player, goal: Goal) => monthlyNeeded(targetsOf(goal).middle, goal.years, mixFor(assessRisk(player).final, goal.years));
 
-export type Split = { savings: number; near: number } & Mix;
-/** Where this month's leftover money goes, in rupees, following the same order as the ten-year plan. `now` is null once the emergency fund is full. */
-export function monthlySplit(player: Player, mix: Mix): { spare: number; now: Split | null; later: Split } {
-  const a = assess(player);
-  const spare = Math.max(0, a.afford.spare);
-  const hundred = (n: number) => roundTo(n, 100);
-  // With one month saved, half goes to the goal that is due soon. Before that, everything goes to savings.
-  const oneMonth = a.household.expenses + a.household.emi;
-  const nearNow = a.household.savings > oneMonth ? hundred(spare / 2) : 0;
-  const near = hundred(spare * a.strategy.shortShare);
-  const long = spare - near;
-  const [equity, gold] = [hundred((long * mix.equity) / 100), hundred((long * mix.gold) / 100)];
-  return {
-    spare,
-    now: a.emergencyGap > 0 ? { savings: spare - nearNow, near: nearNow, equity: 0, debt: 0, gold: 0 } : null,
-    later: { savings: 0, near, equity, gold, debt: long - equity - gold },
+export type Pot = { id: string; name: string; goal: Goal | null; years: number; mix: Mix; /** Needed in the first month. */ need: number; /** From savings, on the first day. */ lump: number; now: number; steady: number; savings: number[] };
+
+/** Money set aside for things beyond the goals. Assumed not to be needed for ten years. */
+const LATER = 10;
+/**
+ * Decides where each month's money goes. Safety money comes first: all of it until one month is covered, then half until it is full.
+ * Goals are paid nearest first, but the nearest can take at most 80% while a later goal still needs something.
+ */
+function makePots(player: Player, risk: number, safetyTarget: number) {
+  const { savings } = moneyOf(player);
+  const { spare, spending } = affordScore(player);
+  let lumpLeft = Math.max(0, savings - safetyTarget);
+  const pots: Pot[] = [];
+  const pot = (id: string, name: string, goal: Goal | null, years: number, want: number | null, monthly = 0) => {
+    const mix = mixFor(risk, years);
+    const lump = want === null ? lumpLeft : Math.min(lumpLeft, want / growth(mix, years * 12).perLump);
+    lumpLeft -= lump;
+    pots.push({ id, name, goal, years, mix, lump, need: want === null ? monthly : monthlyNeeded(want, years, mix, lump), now: 0, steady: 0, savings: [] });
   };
+  if (player.goals.length) {
+    [...player.goals].map((g, i) => ({ g, i })).sort((a, b) => a.g.years - b.g.years).forEach(({ g, i }) => pot(`goal${i}`, g.name, g, g.years, targetsOf(g).middle));
+    pot("later", "Growing your wealth", null, LATER, null, Infinity);
+  } else pot("grow", "Growing your wealth", null, player.grow?.years ?? LATER, null, Math.min(player.grow?.monthly ?? Math.max(0, spare), Math.max(0, spare)));
+
+  let safety = Math.min(savings, safetyTarget);
+  let fullAfter = safety >= safetyTarget ? 0 : null as number | null;
+  let steadyAt: number | null = fullAfter;
+  const first = { safety: 0 };
+  const owed = pots.map(() => 0);
+  for (let m = 0; m < Math.max(...pots.map((p) => p.years)) * 12; m++) {
+    let pool = Math.max(0, spare) * stepUp(m);
+    const start = pool;
+    if (safety < safetyTarget) {
+      const add = Math.min(safetyTarget - safety, safety < spending ? pool : pool / 2);
+      safety += add;
+      pool -= add;
+      if (safety >= safetyTarget - 1) { fullAfter = m + 1; safety = safetyTarget; }
+    }
+    if (m === 0) first.safety = start - pool;
+    const open = pots.map((p) => m < p.years * 12);
+    const give = pots.map(() => 0);
+    pots.forEach((p, i) => { if (open[i] && p.need !== Infinity) owed[i] += p.need * stepUp(m); });
+    // The first pass keeps something for later goals. The second hands out what is left.
+    for (const pass of [0, 1]) pots.forEach((p, i) => {
+      if (!open[i]) return;
+      const wanted = p.need === Infinity ? (pass ? pool : 0) : owed[i] - give[i];
+      const others = pass === 0 && pots.some((q, j) => j > i && open[j] && q.need !== Infinity && q.need > 0);
+      const x = Math.max(0, Math.min(wanted, others ? pool * 0.8 : pool));
+      give[i] += x;
+      pool -= x;
+    });
+    pots.forEach((p, i) => { if (p.need !== Infinity) owed[i] = Math.max(0, owed[i] - give[i]); if (open[i]) p.savings.push(give[i] + (m === 0 ? p.lump : 0)); });
+    if (m === 0) pots.forEach((p, i) => (p.now = give[i]));
+    if (steadyAt === null && fullAfter !== null && m >= fullAfter) steadyAt = m;
+    if (steadyAt === m) pots.forEach((p, i) => (p.steady = give[i] / stepUp(m)));
+  }
+  // If the safety money never fills, the second half of each month still goes to the goals.
+  if (steadyAt === null) pots.forEach((p) => (p.steady = p.now));
+  return { pots: pots.filter((p) => p.id !== "later" || p.lump > 0 || p.steady > 0.5 || p.now > 0.5), safetyNow: first.safety, fullAfter };
 }
 
-export type PushBack = "all_equity" | "ignore_game" | "sooner" | "less_risk";
-export const PUSH_BACKS: Record<PushBack, string> = {
-  all_equity: "I want 100% equity",
-  ignore_game: "Ignore the game, trust my answers",
-  sooner: "I want my long-term goal in 8 years",
-  less_risk: "This feels too risky for me",
-};
-
-/** Monthly amount needed to reach a target, at the expected return. */
-export function monthlyNeeded(target: number, months: number, mix: Mix) {
-  const r = expected(mix) / 12;
-  return (target * r) / ((1 + r) ** months - 1);
+/** Risk only: what they said, what they did, what they can afford, and which of them decides. */
+export function assessRisk(player: Player) {
+  const said = saidScore(player);
+  const did = didScore(player);
+  const live = liveScore(player);
+  const acted = !did.played ? said : live === null ? did.score : Math.round(0.6 * did.score + 0.4 * live);
+  const afford = affordScore(player);
+  const mismatch = did.played && Math.abs(said - did.score) > MISMATCH;
+  // Games like these are noisy, so a mismatch leads to a question and never to an automatic verdict.
+  const lower = Math.min(said, acted);
+  const willing = Math.round(!mismatch || player.trust === "between" ? (said + acted) / 2 : player.trust === "said" ? said * 0.75 + acted * 0.25 : player.trust === "did" ? said * 0.25 + acted * 0.75 : lower);
+  const suggested = Math.min(willing, afford.score);
+  const final = player.dial === null ? suggested : Math.min(player.dial, afford.score);
+  const binding: "afford" | "did" | "said" | "own" = player.dial !== null && final !== suggested ? "own" : afford.score < willing ? "afford" : acted < said ? "did" : "said";
+  return { said, did, live, acted, afford, mismatch, willing, suggested, final, binding };
 }
 
 export type Assessment = ReturnType<typeof assess>;
-
 export function assess(player: Player) {
-  const household = makeHousehold(player);
-  const goals = makeGoals(household, player);
-  const signals = signalsFor(household, player.seed);
-  const said = saidScore(player.answers);
-  const did = didScore(player);
-  const afford = affordScore(household, player.answers);
-  const mismatch = Math.abs(said - did.score) > MISMATCH;
+  const risk = assessRisk(player);
+  const money = moneyOf(player);
+  const { spare, spending } = risk.afford;
+  const safetyMonths = player.safetyMonths ?? suggestedMonths(player.answers);
+  const safetyTarget = roundTo(safetyMonths * spending, 1_000);
+  const safetyGap = Math.max(0, safetyTarget - money.savings);
+  const { pots, safetyNow, fullAfter } = makePots(player, risk.final, safetyTarget);
+  const goalPots = pots.filter((p) => p.goal);
+  const mix = blend(pots.map((p) => ({ mix: p.mix, weight: p.steady + p.lump / 24 })));
+  const needed = goalPots.reduce((sum, p) => sum + p.need, 0);
 
-  // Experiments like these are noisy, so a mismatch leads to a question and never to an automatic verdict.
-  const lower = Math.min(said, did.score);
-  const willing = Math.round(
-    !mismatch || player.reason === 1 ? (said + did.score) / 2 : player.reason === 0 ? said * 0.25 + did.score * 0.75 : player.reason === 2 ? lower + Math.abs(said - did.score) * 0.25 : lower,
-  );
-  const final = Math.min(willing, afford.score);
-  const mix = mixForScore(final);
-  const uneven = signals.unevenness > UNEVEN;
-  const emergencyMonths = afford.dependents || uneven ? 6 : 3;
-  const strategy: Strategy = { long: mix, short: SHORT_GOAL_MIX, emergencyMonths, shortShare: shortShare(household, goals.short), bonusToLoan: household.loan > 0 ? 0.5 : 0 };
-  const emergencyTarget = roundTo(emergencyMonths * (household.expenses + household.emi), 1_000);
-  const emergencyGap = Math.max(0, emergencyTarget - household.savings);
-  /** Savings beyond the emergency fund, which can go to the goals now. */
-  const extraSavings = Math.max(0, household.savings - emergencyTarget);
-
-  const rules: { id: string; text: string }[] = [];
-  if (emergencyGap > 0) rules.push({ id: "emergency_first", text: `Savings first: ${rupees(household.savings)} covers less than ${emergencyMonths} months of spending and EMI, so nothing goes to the long-term goal yet.` });
-  if (uneven) rules.push({ id: "uneven_income", text: `The simulated phone data shows income moving about ${signals.unevenness}% from month to month, so the emergency fund is 6 months and not 3.` });
-  if (afford.score < willing) rules.push({ id: "afford_cap", text: `Risk was lowered from ${willing} to ${afford.score}, because the household cannot absorb more loss than that.` });
-  if (strategy.bonusToLoan) rules.push({ id: "loan_first", text: `The loan costs ${LOAN_RATE * 100}% a year, more than any mix here is expected to earn, so half of each bonus goes to it.` });
-  rules.push({ id: "short_goal_safe", text: `No equity for the ${goals.short.name.toLowerCase()}, because it is only ${goals.short.months / 12} years away.` });
-
-  return { household, goals, signals, uneven, said, did, afford, mismatch, willing, final, mix, strategy, emergencyMonths, emergencyTarget, emergencyGap, extraSavings, rules, binding: (afford.score < willing ? "afford" : did.score < said ? "did" : "said") as "afford" | "did" | "said" };
-}
-
-export function pushBack(player: Player, ask: PushBack) {
-  const a = assess(player);
-  const now = a.mix.equity;
-  let mix = a.mix;
-  let rule: string;
-  const facts: Record<string, string> = {};
-  if (ask === "all_equity") {
-    mix = mixForScore(Math.max(a.final, a.afford.score));
-    rule = `Blocked 100% equity. The most this household can afford is ${mix.equity}%.`;
-  } else if (ask === "ignore_game") {
-    mix = mixForScore(Math.min(a.said, a.afford.score));
-    rule = mix.equity === now ? `Allowed, but equity stays at ${now}%, because what the household can afford still sets the limit.` : `Allowed. Equity moves from ${now}% to ${mix.equity}%.`;
-  } else if (ask === "less_risk") {
-    mix = mixForScore(a.final - 25);
-    rule = mix.equity === now ? `Equity is already at the lowest level, ${now}%.` : `Allowed. Equity drops from ${now}% to ${mix.equity}%.`;
-  } else {
-    const ten = roundTo(monthlyNeeded(a.goals.long.target, 120, a.mix), 100);
-    const eight = roundTo(monthlyNeeded(a.goals.long.target, 96, a.mix), 100);
-    facts.needed_monthly_for_10_years = rupees(ten);
-    facts.needed_monthly_for_8_years = rupees(eight);
-    facts.spare_each_month_now = rupees(a.afford.spare);
-    const spent = splitSpending(replay(player).yours.months, player.seed);
-    facts.flexible_spending_each_month = `${rupees(roundTo(couldCut(a.household, habitsAfter(spent)), 100))} on shopping, eating out and fun`;
-    rule = `The mix stays the same. Taking more risk to finish sooner is not allowed; saving more is. It needs ${rupees(eight)} a month instead of ${rupees(ten)}.`;
-  }
-  return { equity: mix.equity, mix, changed: mix.equity !== now, rule, facts };
-}
-
-/** Shows what each decision cost or earned: the same ten years, with only that decision swapped for the steady one. */
-export function replay(player: Player) {
-  const a = assess(player);
-  const starter = questionnaireOnly(player);
-  const run = (strategy: Strategy, decisions: Player["decisions"]): Life => simulate(a.household, a.goals, strategy, decisions, player.seed);
-  const yours = run(starter, player.decisions);
-  const effects = (Object.keys(STEADY) as EventId[])
-    .filter((id) => player.decisions[id] && player.decisions[id] !== STEADY[id])
-    .map((id) => ({ id, effect: Math.round(yours.worth - run(starter, { ...player.decisions, [id]: STEADY[id] }).worth) }));
-  return { yours, plan: run(a.strategy, STEADY), effects };
+  const rules: string[] = [];
+  if (safetyGap > 0) rules.push(`Safety money comes first. ${rupees(money.savings)} is saved, and ${safetyMonths} months of spending is ${rupees(safetyTarget)}.`);
+  if (risk.afford.score < risk.willing) rules.push("Risk was lowered, because a big loss would be hard to absorb with this month's money and savings.");
+  if (goalPots.some((p) => p.years <= 3)) rules.push("Money needed within three years stays out of shares.");
+  return { ...risk, money, spare, spending, safetyMonths, safetyTarget, safetyGap, safetyNow, fullAfter, pots, goalPots, mix, needed, short: Math.max(0, needed - Math.max(0, spare)), rules };
 }
 
 /** A thousand random markets cannot show certainty, so the ends are kept vague. */
 export const oddsText = (chance: number) => (chance > 95 ? "more than 95%" : chance < 5 ? "less than 5%" : `${chance}%`);
 
-/** The chance of reaching each goal on the plan: the same monthly savings, tried in 1,000 random markets. */
-export function goalChances(player: Player, plan: Life, longMix: Mix) {
-  const { goals, strategy } = assess(player);
-  const odds = (goal: Estimate, which: "short" | "long", mix: Mix) => {
-    const { chance, likely } = chances(plan.months.slice(0, goal.months).map((m) => m.added[which]), mix, goal.target, player.seed);
-    // The same money in today's prices, which is easier to compare with a budget.
-    return { chance, likely, likelyToday: (likely * goal.today) / goal.target };
-  };
-  return { short: odds(goals.short, "short", strategy.short), long: odds(goals.long, "long", longMix) };
+export type Odds = { pot: Pot; likely: number; put: number; chance: number; /** For the low and high ends of the budget. */ low: number; high: number };
+/** Each pot in 1,000 random markets. */
+export function oddsFor(player: Player, a = assess(player)): Odds[] {
+  return a.pots.map((pot) => {
+    const ends = futures(pot.savings, pot.mix, player.seed);
+    const t = pot.goal && targetsOf(pot.goal);
+    const chance = (target?: number) => (target ? chanceOf(ends, target) : 0);
+    return { pot, likely: likelyIn(ends), put: pot.savings.reduce((x, y) => x + y, 0), chance: chance(t?.middle), low: chance(t?.low), high: chance(t?.high) };
+  });
 }
 
-export function traceFor(player: Player): Record<"boxes" | "patience" | "nerves", Trace> {
-  const d = didScore(player);
-  return {
-    boxes: { by: "Code", text: `Opened ${player.boxes} of 100 boxes. A player who only cared about the average would stop at 50.` },
-    patience: { by: "Code", text: `Patience score: ${d.patience} of 100, from five choices.` },
-    nerves: { by: "Code", text: `Invested ${d.nerves.watching}% when seeing every result and ${d.nerves.away}% when seeing every third.` },
-  };
+export type Line = { id: string; name: string; amount: number };
+/** This month's leftover money in neat hundreds that add up exactly. */
+export function thisMonth(a: Assessment, when: "now" | "steady" = "now"): Line[] {
+  const lines = [...(when === "now" ? [{ id: "safety", name: "Safety money", amount: a.safetyNow }] : []), ...a.pots.map((p) => ({ id: p.id, name: p.name, amount: p[when] }))].filter((l) => l.amount >= 50).map((l) => ({ ...l, amount: roundTo(l.amount, 100) }));
+  const planned = lines.reduce((sum, l) => sum + l.amount, 0);
+  const total = Math.max(0, a.spare);
+  // Whatever the comfortable amount leaves out stays with the player.
+  if (total - planned > 200) return [...lines, { id: "free", name: "Yours to keep or spend", amount: total - planned }];
+  if (lines.length) lines.reduce((most, l) => (l.amount > most.amount ? l : most)).amount += total - planned;
+  return lines;
 }
-export type { Goal, Household, Topic };
+
+/** What a questionnaire on its own would suggest: one mix from the answers, with no look at money, goals or behaviour. The evaluation uses it as the baseline. */
+export const questionnaireOnly = (player: Player) => mixFor(saidScore(player), 30);
+
+/** A short name for how they handle risk, from the two halves of the games. */
+export function moneyStyle(player: Player): { name: string; line: string } {
+  const { bold, calm } = didScore(player);
+  const live = player.life.crash;
+  const steady = calm >= 55 && live !== "sell";
+  if (bold >= 50) return steady ? { name: "Bold and steady", line: "You take chances, and you stay put when things fall." } : { name: "Bold, until it falls", line: "You like a chance to win, and a falling market pulls you out." };
+  return steady ? { name: "Careful and steady", line: "You don't chase big wins, and a fall doesn't rattle you." } : { name: "Safety first", line: "You'd rather keep what you have than chase more." };
+}

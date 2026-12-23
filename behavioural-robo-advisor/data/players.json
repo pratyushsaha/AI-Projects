@@ -1,873 +1,949 @@
 {
-  "note": "Eight made-up players. The expected results were written before the scores were run on them, by the same author who wrote the rules.",
-  "players": [
-    {
-      "id": "talks-big",
-      "name": "Talks big, then sells",
-      "story": "Calls themselves aggressive but sells in the crash. An office job, a loan and little saved.",
-      "player": {
-        "seed": 42,
-        "boxes": 30,
-        "patience": [
-          true,
-          false,
-          false,
-          true,
-          false
-        ],
-        "often": [
-          50,
-          25,
-          25,
-          0,
-          25,
-          25
-        ],
-        "seldom": [
-          75,
-          75
-        ],
-        "answers": [
-          {
-            "topic": "phone",
-            "option": 3
-          },
-          {
-            "topic": "place",
-            "option": 1
-          },
-          {
-            "topic": "month_end",
-            "option": 2
-          },
-          {
-            "topic": "who_calls",
-            "option": 1
-          },
-          {
-            "topic": "short_goal",
-            "option": 0
-          },
-          {
-            "topic": "wedding_guests",
-            "option": 2
-          },
-          {
-            "topic": "wedding_evening",
-            "option": 1
-          },
-          {
-            "topic": "wedding_share",
-            "option": 1
-          },
-          {
-            "topic": "long_goal",
-            "option": 0
-          },
-          {
-            "topic": "home_kind",
-            "option": 0
-          },
-          {
-            "topic": "home_money",
-            "option": 0
-          },
-          {
-            "topic": "stated_risk",
-            "option": 3
-          },
-          {
-            "topic": "experience",
-            "option": 1
-          },
-          {
-            "topic": "deadline",
-            "option": 0
-          }
-        ],
-        "decisions": {
-          "bonus": "spend",
-          "tip": "small",
-          "crash": "sell",
-          "medical": "loan",
-          "delay": "card",
-          "boom": "leave"
-        },
-        "reason": 3,
-        "nudges": {
-          "income": 0,
-          "short": 0,
-          "long": 0
-        }
-      },
-      "expected": {
-        "said": "high",
-        "did": "low",
-        "afford": "low",
-        "mismatch": true,
-        "limit": "did or afford",
-        "equity": [
-          10,
-          35
-        ],
-        "first": "emergency fund"
-      }
+ "note": "Eight made-up players. The expected results were written with version 2, before any scores were run, by the same author who wrote the rules. Version 4 gave each player a new month, goals and games to match the same story, and kept the expected results.",
+ "players": [
+  {
+   "id": "talks-big",
+   "name": "Talks big, then sells",
+   "story": "Says they would go big, but sells when prices fall. An office job, a loan and little saved.",
+   "player": {
+    "seed": 42,
+    "answers": [
+     {
+      "topic": "city",
+      "option": 1
+     },
+     {
+      "topic": "work",
+      "option": 0
+     },
+     {
+      "topic": "home",
+      "option": 3
+     },
+     {
+      "topic": "friday",
+      "option": 0
+     },
+     {
+      "topic": "sale",
+      "option": 0
+     },
+     {
+      "topic": "weekend",
+      "option": 1
+     },
+     {
+      "topic": "phone",
+      "option": 2
+     },
+     {
+      "topic": "bills",
+      "option": 1
+     }
+    ],
+    "money": {
+     "income": 70000,
+     "parts": {
+      "home": 18000,
+      "food": 12000,
+      "travel": 6000,
+      "bills": 9000,
+      "fun": 9000,
+      "emi": 9000
+     },
+     "savings": 40000
     },
-    {
-      "id": "steady-secure",
-      "name": "Steady and secure",
-      "story": "Balanced to adventurous, holds through the crash, months of savings and no loan.",
-      "player": {
-        "seed": 24,
-        "boxes": 50,
-        "patience": [
-          true,
-          true,
-          false,
-          true,
-          false
-        ],
-        "often": [
-          50,
-          75,
-          50,
-          75,
-          50,
-          75
-        ],
-        "seldom": [
-          75,
-          75
-        ],
-        "answers": [
-          {
-            "topic": "phone",
-            "option": 3
-          },
-          {
-            "topic": "place",
-            "option": 0
-          },
-          {
-            "topic": "month_end",
-            "option": 0
-          },
-          {
-            "topic": "who_calls",
-            "option": 2
-          },
-          {
-            "topic": "short_goal",
-            "option": 1
-          },
-          {
-            "topic": "bike_use",
-            "option": 3
-          },
-          {
-            "topic": "bike_deal",
-            "option": 0
-          },
-          {
-            "topic": "long_goal",
-            "option": 3
-          },
-          {
-            "topic": "freedom_life",
-            "option": 1
-          },
-          {
-            "topic": "freedom_years",
-            "option": 1
-          },
-          {
-            "topic": "stated_risk",
-            "option": 2
-          },
-          {
-            "topic": "extra_money",
-            "option": 2
-          },
-          {
-            "topic": "experience",
-            "option": 3
-          }
-        ],
-        "decisions": {
-          "bonus": "invest",
-          "tip": "ignore",
-          "crash": "hold",
-          "medical": "cash",
-          "delay": "cash",
-          "boom": "rebalance"
-        },
-        "reason": null,
-        "nudges": {
-          "income": 0,
-          "short": 0,
-          "long": 0
-        }
-      },
-      "expected": {
-        "said": "high",
-        "did": "medium or high",
-        "afford": "high",
-        "mismatch": false,
-        "limit": "any",
-        "equity": [
-          45,
-          75
-        ],
-        "first": "invest"
+    "safetyMonths": 3,
+    "goals": [
+     {
+      "kind": "wedding",
+      "name": "Family wedding",
+      "low": 2400000,
+      "high": 4200000,
+      "share": 10,
+      "years": 3
+     },
+     {
+      "kind": "home",
+      "name": "A home of my own",
+      "low": 11900000,
+      "high": 14100000,
+      "share": 20,
+      "years": 8
+     }
+    ],
+    "grow": null,
+    "say": 3,
+    "fall": 1,
+    "games": {
+     "boxes": [
+      30
+     ],
+     "coins": [
+      {
+       "often": [
+        50,
+        25,
+        0,
+        25
+       ],
+       "seldom": [
+        75,
+        75
+       ]
       }
+     ],
+     "crash": [
+      [
+       "hold",
+       "sell"
+      ]
+     ]
     },
-    {
-      "id": "cautious-secure",
-      "name": "Cautious with plenty saved",
-      "story": "Could afford risk but does not want it.",
-      "player": {
-        "seed": 28,
-        "boxes": 20,
-        "patience": [
-          true,
-          false,
-          true,
-          false,
-          false
-        ],
-        "often": [
-          25,
-          0,
-          25,
-          0,
-          25,
-          0
-        ],
-        "seldom": [
-          25,
-          25
-        ],
-        "answers": [
-          {
-            "topic": "phone",
-            "option": 2
-          },
-          {
-            "topic": "place",
-            "option": 2
-          },
-          {
-            "topic": "month_end",
-            "option": 0
-          },
-          {
-            "topic": "who_calls",
-            "option": 2
-          },
-          {
-            "topic": "short_goal",
-            "option": 1
-          },
-          {
-            "topic": "bike_use",
-            "option": 1
-          },
-          {
-            "topic": "bike_deal",
-            "option": 0
-          },
-          {
-            "topic": "long_goal",
-            "option": 2
-          },
-          {
-            "topic": "business_size",
-            "option": 0
-          },
-          {
-            "topic": "business_money",
-            "option": 0
-          },
-          {
-            "topic": "stated_risk",
-            "option": 0
-          },
-          {
-            "topic": "fall_before_goal",
-            "option": 0
-          },
-          {
-            "topic": "extra_money",
-            "option": 0
-          }
-        ],
-        "decisions": {
-          "bonus": "save",
-          "tip": "ignore",
-          "crash": "pause",
-          "medical": "cash",
-          "delay": "cash",
-          "boom": "rebalance"
-        },
-        "reason": null,
-        "nudges": {
-          "income": 0,
-          "short": 0,
-          "long": 0
-        }
-      },
-      "expected": {
-        "said": "low",
-        "did": "low or medium",
-        "afford": "high",
-        "mismatch": false,
-        "limit": "said or did",
-        "equity": [
-          10,
-          40
-        ],
-        "first": "invest"
-      }
-    },
-    {
-      "id": "bold-broke",
-      "name": "Brave without a cushion",
-      "story": "A delivery rider who says aggressive and acts it, but has almost no savings and a loan.",
-      "player": {
-        "seed": 45,
-        "boxes": 70,
-        "patience": [
-          false,
-          false,
-          true,
-          false,
-          false
-        ],
-        "often": [
-          100,
-          75,
-          100,
-          100,
-          75,
-          100
-        ],
-        "seldom": [
-          100,
-          100
-        ],
-        "answers": [
-          {
-            "topic": "phone",
-            "option": 0
-          },
-          {
-            "topic": "place",
-            "option": 0
-          },
-          {
-            "topic": "month_end",
-            "option": 3
-          },
-          {
-            "topic": "who_calls",
-            "option": 3
-          },
-          {
-            "topic": "short_goal",
-            "option": 1
-          },
-          {
-            "topic": "bike_use",
-            "option": 2
-          },
-          {
-            "topic": "bike_deal",
-            "option": 1
-          },
-          {
-            "topic": "long_goal",
-            "option": 0
-          },
-          {
-            "topic": "home_kind",
-            "option": 1
-          },
-          {
-            "topic": "home_money",
-            "option": 0
-          },
-          {
-            "topic": "stated_risk",
-            "option": 3
-          },
-          {
-            "topic": "fall_before_goal",
-            "option": 3
-          },
-          {
-            "topic": "extra_money",
-            "option": 3
-          }
-        ],
-        "decisions": {
-          "bonus": "invest",
-          "tip": "big",
-          "crash": "buy",
-          "medical": "loan",
-          "delay": "card",
-          "boom": "all_in"
-        },
-        "reason": null,
-        "nudges": {
-          "income": 0,
-          "short": 0,
-          "long": 0
-        }
-      },
-      "expected": {
-        "said": "high",
-        "did": "high",
-        "afford": "low",
-        "mismatch": false,
-        "limit": "afford",
-        "equity": [
-          10,
-          35
-        ],
-        "first": "emergency fund"
-      }
-    },
-    {
-      "id": "quietly-brave",
-      "name": "Braver than they think",
-      "story": "Says cautious, then holds in the crash and invests steadily.",
-      "player": {
-        "seed": 34,
-        "boxes": 50,
-        "patience": [
-          true,
-          true,
-          true,
-          false,
-          true
-        ],
-        "often": [
-          75,
-          75,
-          75,
-          75,
-          50,
-          75
-        ],
-        "seldom": [
-          75,
-          75
-        ],
-        "answers": [
-          {
-            "topic": "phone",
-            "option": 3
-          },
-          {
-            "topic": "place",
-            "option": 1
-          },
-          {
-            "topic": "month_end",
-            "option": 0
-          },
-          {
-            "topic": "who_calls",
-            "option": 1
-          },
-          {
-            "topic": "short_goal",
-            "option": 0
-          },
-          {
-            "topic": "wedding_guests",
-            "option": 1
-          },
-          {
-            "topic": "wedding_evening",
-            "option": 1
-          },
-          {
-            "topic": "wedding_share",
-            "option": 2
-          },
-          {
-            "topic": "long_goal",
-            "option": 1
-          },
-          {
-            "topic": "college_kind",
-            "option": 1
-          },
-          {
-            "topic": "college_money",
-            "option": 0
-          },
-          {
-            "topic": "stated_risk",
-            "option": 0
-          },
-          {
-            "topic": "deadline",
-            "option": 2
-          },
-          {
-            "topic": "experience",
-            "option": 0
-          }
-        ],
-        "decisions": {
-          "bonus": "invest",
-          "tip": "ignore",
-          "crash": "hold",
-          "medical": "cash",
-          "delay": "cash",
-          "boom": "rebalance"
-        },
-        "reason": 1,
-        "nudges": {
-          "income": 0,
-          "short": 0,
-          "long": 0
-        }
-      },
-      "expected": {
-        "said": "low",
-        "did": "medium or high",
-        "afford": "high",
-        "mismatch": true,
-        "limit": "any",
-        "equity": [
-          25,
-          60
-        ],
-        "first": "invest"
-      }
-    },
-    {
-      "id": "gambler",
-      "name": "Loves a bet, hates a loss",
-      "story": "A shop owner who opens most boxes and backs the hot tip, but sells in the crash.",
-      "player": {
-        "seed": 15,
-        "boxes": 85,
-        "patience": [
-          false,
-          false,
-          false,
-          true,
-          false
-        ],
-        "often": [
-          100,
-          75,
-          100,
-          50,
-          100,
-          75
-        ],
-        "seldom": [
-          100,
-          100
-        ],
-        "answers": [
-          {
-            "topic": "phone",
-            "option": 1
-          },
-          {
-            "topic": "place",
-            "option": 1
-          },
-          {
-            "topic": "month_end",
-            "option": 0
-          },
-          {
-            "topic": "who_calls",
-            "option": 1
-          },
-          {
-            "topic": "short_goal",
-            "option": 2
-          },
-          {
-            "topic": "shop_size",
-            "option": 1
-          },
-          {
-            "topic": "shop_money",
-            "option": 1
-          },
-          {
-            "topic": "long_goal",
-            "option": 3
-          },
-          {
-            "topic": "freedom_life",
-            "option": 2
-          },
-          {
-            "topic": "freedom_years",
-            "option": 0
-          },
-          {
-            "topic": "stated_risk",
-            "option": 3
-          },
-          {
-            "topic": "experience",
-            "option": 2
-          },
-          {
-            "topic": "extra_money",
-            "option": 3
-          }
-        ],
-        "decisions": {
-          "bonus": "spend",
-          "tip": "big",
-          "crash": "sell",
-          "medical": "sell",
-          "delay": "sell",
-          "boom": "all_in"
-        },
-        "reason": 0,
-        "nudges": {
-          "income": 0,
-          "short": 0,
-          "long": 0
-        }
-      },
-      "expected": {
-        "said": "high",
-        "did": "medium",
-        "afford": "high",
-        "mismatch": true,
-        "limit": "did",
-        "equity": [
-          30,
-          60
-        ],
-        "first": "invest"
-      }
-    },
-    {
-      "id": "breadwinner",
-      "name": "Many people rely on them",
-      "story": "Balanced and calm, with some savings, but everyone at home calls them first.",
-      "player": {
-        "seed": 29,
-        "boxes": 45,
-        "patience": [
-          true,
-          true,
-          false,
-          false,
-          true
-        ],
-        "often": [
-          50,
-          50,
-          50,
-          50,
-          50,
-          50
-        ],
-        "seldom": [
-          50,
-          75
-        ],
-        "answers": [
-          {
-            "topic": "phone",
-            "option": 2
-          },
-          {
-            "topic": "place",
-            "option": 1
-          },
-          {
-            "topic": "month_end",
-            "option": 1
-          },
-          {
-            "topic": "who_calls",
-            "option": 0
-          },
-          {
-            "topic": "short_goal",
-            "option": 3
-          },
-          {
-            "topic": "other_size",
-            "option": 1
-          },
-          {
-            "topic": "long_goal",
-            "option": 1
-          },
-          {
-            "topic": "college_kind",
-            "option": 0
-          },
-          {
-            "topic": "college_money",
-            "option": 0
-          },
-          {
-            "topic": "stated_risk",
-            "option": 1
-          },
-          {
-            "topic": "fall_before_goal",
-            "option": 1
-          },
-          {
-            "topic": "deadline",
-            "option": 1
-          }
-        ],
-        "decisions": {
-          "bonus": "save",
-          "tip": "ignore",
-          "crash": "hold",
-          "medical": "cash",
-          "delay": "cash",
-          "boom": "rebalance"
-        },
-        "reason": null,
-        "nudges": {
-          "income": 0,
-          "short": 0,
-          "long": 0
-        }
-      },
-      "expected": {
-        "said": "medium",
-        "did": "medium",
-        "afford": "medium",
-        "mismatch": false,
-        "limit": "any",
-        "equity": [
-          25,
-          55
-        ],
-        "first": "emergency fund"
-      }
-    },
-    {
-      "id": "steady-rider",
-      "name": "Steady rider, uneven pay",
-      "story": "A calm delivery rider in a small town. Income goes up and down, so six months of savings matter more than three.",
-      "player": {
-        "seed": 17,
-        "boxes": 55,
-        "patience": [
-          true,
-          false,
-          true,
-          true,
-          false
-        ],
-        "often": [
-          75,
-          50,
-          75,
-          75,
-          50,
-          75
-        ],
-        "seldom": [
-          75,
-          75
-        ],
-        "answers": [
-          {
-            "topic": "phone",
-            "option": 0
-          },
-          {
-            "topic": "place",
-            "option": 2
-          },
-          {
-            "topic": "month_end",
-            "option": 1
-          },
-          {
-            "topic": "who_calls",
-            "option": 1
-          },
-          {
-            "topic": "short_goal",
-            "option": 1
-          },
-          {
-            "topic": "bike_use",
-            "option": 0
-          },
-          {
-            "topic": "bike_deal",
-            "option": 2
-          },
-          {
-            "topic": "long_goal",
-            "option": 2
-          },
-          {
-            "topic": "business_size",
-            "option": 2
-          },
-          {
-            "topic": "business_money",
-            "option": 1
-          },
-          {
-            "topic": "stated_risk",
-            "option": 1
-          },
-          {
-            "topic": "experience",
-            "option": 3
-          },
-          {
-            "topic": "deadline",
-            "option": 1
-          }
-        ],
-        "decisions": {
-          "bonus": "save",
-          "tip": "ignore",
-          "crash": "hold",
-          "medical": "cash",
-          "delay": "cash",
-          "boom": "rebalance"
-        },
-        "reason": null,
-        "nudges": {
-          "income": 0,
-          "short": 0,
-          "long": 0
-        }
-      },
-      "expected": {
-        "said": "medium",
-        "did": "medium or high",
-        "afford": "medium",
-        "mismatch": false,
-        "limit": "any",
-        "equity": [
-          30,
-          55
-        ],
-        "first": "emergency fund"
-      }
+    "useLatest": false,
+    "trust": "did",
+    "dial": null,
+    "life": {
+     "bonus": "treat",
+     "overspend": "card",
+     "rally": "more",
+     "medical": "loan",
+     "crash": "sell"
     }
-  ]
+   },
+   "expected": {
+    "said": "high",
+    "did": "low",
+    "afford": "low",
+    "mismatch": true,
+    "limit": "did or afford",
+    "equity": [
+     10,
+     35
+    ],
+    "first": "emergency fund"
+   }
+  },
+  {
+   "id": "steady-secure",
+   "name": "Steady and secure",
+   "story": "Fine with ups and downs, holds through every fall, and has months of savings and no loan.",
+   "player": {
+    "seed": 7,
+    "answers": [
+     {
+      "topic": "city",
+      "option": 2
+     },
+     {
+      "topic": "work",
+      "option": 0
+     },
+     {
+      "topic": "home",
+      "option": 2
+     },
+     {
+      "topic": "friday",
+      "option": 1
+     },
+     {
+      "topic": "sale",
+      "option": 1
+     },
+     {
+      "topic": "weekend",
+      "option": 1
+     },
+     {
+      "topic": "phone",
+      "option": 0
+     },
+     {
+      "topic": "bills",
+      "option": 1
+     }
+    ],
+    "money": {
+     "income": 160000,
+     "parts": {
+      "home": 30000,
+      "food": 16000,
+      "travel": 8000,
+      "bills": 8000,
+      "fun": 12000,
+      "emi": 0
+     },
+     "savings": 900000
+    },
+    "safetyMonths": 6,
+    "goals": [
+     {
+      "kind": "trip",
+      "name": "Two weeks in Europe",
+      "low": 300000,
+      "high": 600000,
+      "share": 100,
+      "years": 2
+     },
+     {
+      "kind": "home",
+      "name": "A home of my own",
+      "low": 10900000,
+      "high": 13300000,
+      "share": 20,
+      "years": 8
+     }
+    ],
+    "grow": null,
+    "say": 2,
+    "fall": 1,
+    "games": {
+     "boxes": [
+      48
+     ],
+     "coins": [
+      {
+       "often": [
+        50,
+        50,
+        75,
+        50
+       ],
+       "seldom": [
+        75,
+        75
+       ]
+      }
+     ],
+     "crash": [
+      [
+       "hold",
+       "hold",
+       "hold"
+      ]
+     ]
+    },
+    "useLatest": false,
+    "trust": null,
+    "dial": null,
+    "life": {
+     "bonus": "plan",
+     "overspend": "safety",
+     "rally": "rebalance",
+     "medical": "safety",
+     "crash": "keep"
+    }
+   },
+   "expected": {
+    "said": "high",
+    "did": "medium or high",
+    "afford": "high",
+    "mismatch": false,
+    "limit": "any",
+    "equity": [
+     45,
+     75
+    ],
+    "first": "invest"
+   }
+  },
+  {
+   "id": "cautious-secure",
+   "name": "Cautious with plenty saved",
+   "story": "Could afford more risk but does not want it.",
+   "player": {
+    "seed": 19,
+    "answers": [
+     {
+      "topic": "city",
+      "option": 4
+     },
+     {
+      "topic": "work",
+      "option": 0
+     },
+     {
+      "topic": "home",
+      "option": 2
+     },
+     {
+      "topic": "friday",
+      "option": 3
+     },
+     {
+      "topic": "sale",
+      "option": 2
+     },
+     {
+      "topic": "weekend",
+      "option": 2
+     },
+     {
+      "topic": "phone",
+      "option": 0
+     },
+     {
+      "topic": "bills",
+      "option": 1
+     }
+    ],
+    "money": {
+     "income": 110000,
+     "parts": {
+      "home": 25000,
+      "food": 14000,
+      "travel": 6000,
+      "bills": 8000,
+      "fun": 6000,
+      "emi": 0
+     },
+     "savings": 700000
+    },
+    "safetyMonths": 6,
+    "goals": [
+     {
+      "kind": "child",
+      "name": "My child's education",
+      "low": 2000000,
+      "high": 3000000,
+      "share": 100,
+      "years": 12
+     }
+    ],
+    "grow": null,
+    "say": 0,
+    "fall": 0,
+    "games": {
+     "boxes": [
+      18
+     ],
+     "coins": [
+      {
+       "often": [
+        25,
+        25,
+        0,
+        25
+       ],
+       "seldom": [
+        25,
+        25
+       ]
+      }
+     ],
+     "crash": [
+      [
+       "hold",
+       "hold",
+       "sell"
+      ]
+     ]
+    },
+    "useLatest": false,
+    "trust": null,
+    "dial": null,
+    "life": {
+     "bonus": "safety",
+     "overspend": "cut",
+     "rally": "rebalance",
+     "medical": "safety",
+     "crash": "wait"
+    }
+   },
+   "expected": {
+    "said": "low",
+    "did": "low or medium",
+    "afford": "high",
+    "mismatch": false,
+    "limit": "said or did",
+    "equity": [
+     10,
+     40
+    ],
+    "first": "invest"
+   }
+  },
+  {
+   "id": "bold-broke",
+   "name": "Brave without a cushion",
+   "story": "A gig worker who says they would go big and plays that way, but has almost no savings and a loan.",
+   "player": {
+    "seed": 88,
+    "answers": [
+     {
+      "topic": "city",
+      "option": 3
+     },
+     {
+      "topic": "work",
+      "option": 2
+     },
+     {
+      "topic": "home",
+      "option": 1
+     },
+     {
+      "topic": "friday",
+      "option": 0
+     },
+     {
+      "topic": "sale",
+      "option": 0
+     },
+     {
+      "topic": "weekend",
+      "option": 1
+     },
+     {
+      "topic": "phone",
+      "option": 2
+     },
+     {
+      "topic": "bills",
+      "option": 2
+     }
+    ],
+    "money": {
+     "income": 28000,
+     "parts": {
+      "home": 7000,
+      "food": 6000,
+      "travel": 3000,
+      "bills": 1500,
+      "fun": 4000,
+      "emi": 3500
+     },
+     "savings": 8000
+    },
+    "safetyMonths": 3,
+    "goals": [
+     {
+      "kind": "vehicle",
+      "name": "A new bike",
+      "low": 250000,
+      "high": 280000,
+      "share": 100,
+      "years": 3
+     }
+    ],
+    "grow": null,
+    "say": 3,
+    "fall": 1,
+    "games": {
+     "boxes": [
+      70
+     ],
+     "coins": [
+      {
+       "often": [
+        75,
+        100,
+        75,
+        75
+       ],
+       "seldom": [
+        100,
+        75
+       ]
+      }
+     ],
+     "crash": [
+      [
+       "hold",
+       "add",
+       "add"
+      ]
+     ]
+    },
+    "useLatest": false,
+    "trust": null,
+    "dial": null,
+    "life": {
+     "bonus": "plan",
+     "overspend": "card",
+     "rally": "more",
+     "medical": "loan",
+     "crash": "buy"
+    }
+   },
+   "expected": {
+    "said": "high",
+    "did": "high",
+    "afford": "low",
+    "mismatch": false,
+    "limit": "afford",
+    "equity": [
+     10,
+     35
+    ],
+    "first": "emergency fund"
+   }
+  },
+  {
+   "id": "quietly-brave",
+   "name": "Braver than they think",
+   "story": "Says they like to play it safe, then holds through the fall. Has no set goal, and just wants money to grow.",
+   "player": {
+    "seed": 23,
+    "answers": [
+     {
+      "topic": "city",
+      "option": 5
+     },
+     {
+      "topic": "work",
+      "option": 0
+     },
+     {
+      "topic": "home",
+      "option": 0
+     },
+     {
+      "topic": "friday",
+      "option": 3
+     },
+     {
+      "topic": "sale",
+      "option": 1
+     },
+     {
+      "topic": "weekend",
+      "option": 2
+     },
+     {
+      "topic": "phone",
+      "option": 0
+     },
+     {
+      "topic": "bills",
+      "option": 3
+     }
+    ],
+    "money": {
+     "income": 95000,
+     "parts": {
+      "home": 18000,
+      "food": 9000,
+      "travel": 4000,
+      "bills": 3500,
+      "fun": 5000,
+      "emi": 0
+     },
+     "savings": 600000
+    },
+    "safetyMonths": 3,
+    "goals": [],
+    "grow": {
+     "years": 10,
+     "monthly": 35000
+    },
+    "say": 0,
+    "fall": 2,
+    "games": {
+     "boxes": [
+      50
+     ],
+     "coins": [
+      {
+       "often": [
+        50,
+        50,
+        50,
+        50
+       ],
+       "seldom": [
+        75,
+        50
+       ]
+      }
+     ],
+     "crash": [
+      [
+       "hold",
+       "hold",
+       "hold"
+      ]
+     ]
+    },
+    "useLatest": false,
+    "trust": "between",
+    "dial": null,
+    "life": {
+     "bonus": "plan",
+     "overspend": "safety",
+     "rally": "rebalance",
+     "medical": "safety",
+     "crash": "keep"
+    }
+   },
+   "expected": {
+    "said": "low",
+    "did": "medium or high",
+    "afford": "high",
+    "mismatch": true,
+    "limit": "any",
+    "equity": [
+     25,
+     60
+    ],
+    "first": "invest"
+   }
+  },
+  {
+   "id": "gambler",
+   "name": "Loves a bet, hates a loss",
+   "story": "A shop owner who opens most boxes and bets high, but sells in the fall.",
+   "player": {
+    "seed": 61,
+    "answers": [
+     {
+      "topic": "city",
+      "option": 0
+     },
+     {
+      "topic": "work",
+      "option": 1
+     },
+     {
+      "topic": "home",
+      "option": 2
+     },
+     {
+      "topic": "friday",
+      "option": 0
+     },
+     {
+      "topic": "sale",
+      "option": 0
+     },
+     {
+      "topic": "weekend",
+      "option": 0
+     },
+     {
+      "topic": "phone",
+      "option": 0
+     },
+     {
+      "topic": "bills",
+      "option": 1
+     }
+    ],
+    "money": {
+     "income": 180000,
+     "parts": {
+      "home": 40000,
+      "food": 20000,
+      "travel": 9000,
+      "bills": 9000,
+      "fun": 22000,
+      "emi": 0
+     },
+     "savings": 1100000
+    },
+    "safetyMonths": 6,
+    "goals": [
+     {
+      "kind": "business",
+      "name": "A second shop",
+      "low": 600000,
+      "high": 1500000,
+      "share": 100,
+      "years": 4
+     },
+     {
+      "kind": "home",
+      "name": "A home of my own",
+      "low": 15100000,
+      "high": 18400000,
+      "share": 20,
+      "years": 8
+     }
+    ],
+    "grow": null,
+    "say": 3,
+    "fall": 1,
+    "games": {
+     "boxes": [
+      85
+     ],
+     "coins": [
+      {
+       "often": [
+        100,
+        75,
+        100,
+        75
+       ],
+       "seldom": [
+        100,
+        100
+       ]
+      }
+     ],
+     "crash": [
+      [
+       "add",
+       "sell"
+      ]
+     ]
+    },
+    "useLatest": false,
+    "trust": "did",
+    "dial": null,
+    "life": {
+     "bonus": "treat",
+     "overspend": "skip",
+     "rally": "more",
+     "medical": "sell",
+     "crash": "sell"
+    }
+   },
+   "expected": {
+    "said": "high",
+    "did": "medium",
+    "afford": "high",
+    "mismatch": true,
+    "limit": "did",
+    "equity": [
+     30,
+     60
+    ],
+    "first": "invest"
+   }
+  },
+  {
+   "id": "breadwinner",
+   "name": "Many people rely on them",
+   "story": "Fine with a little risk and calm, with some savings, but the whole family relies on them.",
+   "player": {
+    "seed": 5,
+    "answers": [
+     {
+      "topic": "city",
+      "option": 7
+     },
+     {
+      "topic": "work",
+      "option": 0
+     },
+     {
+      "topic": "home",
+      "option": 3
+     },
+     {
+      "topic": "friday",
+      "option": 2
+     },
+     {
+      "topic": "sale",
+      "option": 2
+     },
+     {
+      "topic": "weekend",
+      "option": 2
+     },
+     {
+      "topic": "phone",
+      "option": 1
+     },
+     {
+      "topic": "bills",
+      "option": 0
+     }
+    ],
+    "money": {
+     "income": 75000,
+     "parts": {
+      "home": 13000,
+      "food": 16000,
+      "travel": 6000,
+      "bills": 10000,
+      "fun": 5000,
+      "emi": 0
+     },
+     "savings": 150000
+    },
+    "safetyMonths": 6,
+    "goals": [
+     {
+      "kind": "child",
+      "name": "My child's education",
+      "low": 900000,
+      "high": 1600000,
+      "share": 100,
+      "years": 10
+     }
+    ],
+    "grow": null,
+    "say": 1,
+    "fall": 2,
+    "games": {
+     "boxes": [
+      40
+     ],
+     "coins": [
+      {
+       "often": [
+        50,
+        25,
+        50,
+        50
+       ],
+       "seldom": [
+        50,
+        50
+       ]
+      }
+     ],
+     "crash": [
+      [
+       "hold",
+       "hold",
+       "hold"
+      ]
+     ]
+    },
+    "useLatest": false,
+    "trust": null,
+    "dial": null,
+    "life": {
+     "bonus": "safety",
+     "overspend": "safety",
+     "rally": "rebalance",
+     "medical": "safety",
+     "crash": "keep"
+    }
+   },
+   "expected": {
+    "said": "medium",
+    "did": "medium",
+    "afford": "medium",
+    "mismatch": false,
+    "limit": "any",
+    "equity": [
+     25,
+     55
+    ],
+    "first": "emergency fund"
+   }
+  },
+  {
+   "id": "steady-rider",
+   "name": "Steady rider, uneven pay",
+   "story": "A calm gig worker in a small town. Pay goes up and down, so six months of safety money matter more than three.",
+   "player": {
+    "seed": 14,
+    "answers": [
+     {
+      "topic": "city",
+      "option": 8
+     },
+     {
+      "topic": "work",
+      "option": 2
+     },
+     {
+      "topic": "home",
+      "option": 3
+     },
+     {
+      "topic": "friday",
+      "option": 3
+     },
+     {
+      "topic": "sale",
+      "option": 2
+     },
+     {
+      "topic": "weekend",
+      "option": 2
+     },
+     {
+      "topic": "phone",
+      "option": 1
+     },
+     {
+      "topic": "bills",
+      "option": 1
+     }
+    ],
+    "money": {
+     "income": 24000,
+     "parts": {
+      "home": 3000,
+      "food": 6000,
+      "travel": 2500,
+      "bills": 3000,
+      "fun": 1500,
+      "emi": 0
+     },
+     "savings": 40000
+    },
+    "safetyMonths": 6,
+    "goals": [
+     {
+      "kind": "vehicle",
+      "name": "A scooter",
+      "low": 90000,
+      "high": 110000,
+      "share": 100,
+      "years": 2
+     }
+    ],
+    "grow": null,
+    "say": 1,
+    "fall": 2,
+    "games": {
+     "boxes": [
+      45
+     ],
+     "coins": [
+      {
+       "often": [
+        50,
+        50,
+        50,
+        50
+       ],
+       "seldom": [
+        50,
+        50
+       ]
+      }
+     ],
+     "crash": [
+      [
+       "hold",
+       "hold",
+       "hold"
+      ]
+     ]
+    },
+    "useLatest": false,
+    "trust": null,
+    "dial": null,
+    "life": {
+     "bonus": "plan",
+     "overspend": "cut",
+     "rally": "rebalance",
+     "medical": "safety",
+     "crash": "keep"
+    }
+   },
+   "expected": {
+    "said": "medium",
+    "did": "medium or high",
+    "afford": "medium",
+    "mismatch": false,
+    "limit": "any",
+    "equity": [
+     30,
+     55
+    ],
+    "first": "emergency fund"
+   }
+  }
+ ]
 }
