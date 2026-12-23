@@ -84,7 +84,7 @@ dd { margin: 0; }
 .gaps li:first-child button, .cases li:first-child button { border-top: 0; }
 .gaps button:hover, .cases button:hover { background: var(--on); }
 .gaps svg { color: var(--soft); }
-.cases button { grid-template-columns: 1fr 330px 60px; }
+.cases button { grid-template-columns: 1fr 190px 60px; }
 .ok { color: var(--ok); }
 .miss { color: var(--person); }
 summary { cursor: pointer; min-height: 32px; padding: 4px 0; }
@@ -107,7 +107,8 @@ summary { cursor: pointer; min-height: 32px; padding: 4px 0; }
 .pre { white-space: pre-line; overflow-wrap: anywhere; }
 .given li, .look { display: flex; gap: 10px; padding: 4px 0; }
 .given svg, .look svg, .doc summary svg { flex: none; width: 19px; height: 19px; margin-top: 2px; color: var(--soft); }
-.look small { display: block; color: var(--soft); font-size: 0.875rem; }
+.look small { margin-left: auto; color: var(--soft); font-size: 0.875rem; white-space: nowrap; }
+.lookups + .note { margin-top: 4px; }
 .lookups { margin: 0; padding: 0; list-style: none; }
 .doc summary { display: flex; gap: 10px; list-style: none; min-height: 0; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .doc summary::-webkit-details-marker { display: none; }
@@ -117,7 +118,6 @@ summary { cursor: pointer; min-height: 32px; padding: 4px 0; }
 .bullets { padding-left: 20px; list-style: disc; display: grid; gap: 6px; }
 blockquote { background: var(--mark); color: var(--mark-ink); border-radius: 6px; padding: 10px 14px; overflow-wrap: anywhere; }
 cite { display: block; font-style: normal; font-size: 0.875rem; margin-top: 4px; }
-.warn { background: var(--person-bg); border-radius: 6px; padding: 12px 14px; }
 .exact { margin-top: 16px; }
 .exact summary { color: var(--accent); }
 .exact h3 { margin-top: 12px; }

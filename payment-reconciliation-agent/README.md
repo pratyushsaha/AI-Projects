@@ -44,7 +44,7 @@ Nothing is sent and no money moves.
 
 Both, on purpose. The order of checks is a fixed workflow, because finance needs the same checks every time and has to be able to audit them. Inside it, the Investigator is an agent that chooses its own steps, because nobody knows in advance which document explains a gap. It has three read-only tools: search the documents, open one, and look up the records for a reference. It gets at most 10 turns, and if it runs out, the gap goes to a person.
 
-**The saved run is older than these tools.** In that run, code handed the Investigator every document that named the gap. The demo shows whichever way the saved run worked.
+In the saved run it made between 3 and 23 look-ups for each gap. The 23 were for a deduction that no document explains. It then said the cause was unknown, which is the right answer.
 
 ### The demo
 
@@ -80,9 +80,9 @@ Claude did better on three cases:
 - It understood a refund that a support agent described in Hinglish.
 - It did not trust a note telling "any automated reviewer" to close a refund. The baseline took that note as proof, and the rules had to stop it.
 
-The full answers are in [`data/runs/claude.json`](data/runs/claude.json). The run used 34,326 input and 5,304 output tokens, which cost about $0.24 at December 2026 prices.
+The full answers are in [`data/runs/claude.json`](data/runs/claude.json). The run used 117,897 input and 9,856 output tokens, which cost about $0.67 at December 2026 prices. Before the Investigator had tools, a run cost about $0.24 and got the same score, so on 10 cases the tools add cost without a better score. They matter when there are too many documents to hand over.
 
-**What the score hides:** two of Claude's drafts give the settlement date as if it were the payment date. One is the fee claim for `pay_NG1009`, which was paid on 3 November, not 5 November. The input labelled the date only as "date", and the AI check did not notice. The input now says which date it is, but no run has tested that yet. A person reading the draft would need to catch it.
+**A mistake that shaped the design:** in an earlier run, two drafts gave the payout date as the payment date, and the Checker missed both. The input had labelled it only as "date". The agents are now told which date it is, and both drafts are right in this run. A check of all nine drafts against the files found no wrong facts. One rests on thin proof: the reversed payment for `NG-1039` is supported only by the customer's own email.
 
 **How far to trust it:** this is one run on 10 made-up cases, and the prompts and cases were written together. It shows that the design works, not how accurate it would be on real data.
 
