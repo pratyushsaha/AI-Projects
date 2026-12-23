@@ -1,5 +1,5 @@
 import { percent, rupees } from "./money";
-import type { Cause, Decision, Evidence, EvidenceSource, Finding, Gap, GapType, Investigation, Ruling } from "./types";
+import type { Cause, Decision, Evidence, EvidenceSource, Gap, GapType, Investigation, Ruling } from "./types";
 
 export const ROUNDING_LIMIT = 100; // ₹1, in paise
 export const PERSON_LIMIT = 1_000_000; // ₹10,000, in paise
@@ -67,6 +67,7 @@ export function applyRules(gap: Gap, investigation: Investigation | undefined, e
     if (!cited) reasons.push("The suggestion cites no document linked to this gap.");
     else {
       if (squash(finding.quote).length < 12 || !squash(cited.text).includes(squash(finding.quote))) reasons.push("The quoted words are not in the cited document.");
+      if (investigation.lookups && !investigation.lookups.some((l) => l.tool === "open" && l.documents.includes(cited.id))) reasons.push("The AI never opened the document it cites.");
       if (!PROOF[finding.cause].includes(cited.source)) reasons.push("That document cannot prove this cause.");
     }
     if (finding.cause === "agreed_rate" && !new RegExp(`(?<![\\d.])${percent(gap.chargedRateBps ?? 0).replace(".", "\\.")}`).test(finding.quote))
@@ -83,8 +84,8 @@ export function applyRules(gap: Gap, investigation: Investigation | undefined, e
 }
 
 /** The rules applied to the finding alone, before a draft exists. This picks who the draft is for. */
-export const rulingBeforeDraft = (gap: Gap, finding: Finding, evidence: Evidence[]) =>
-  applyRules(gap, { finding, draft: { subject: "", body: "" }, check: { passes: true, problems: [] } }, evidence);
+export const rulingBeforeDraft = (gap: Gap, { finding, lookups }: Pick<Investigation, "finding" | "lookups">, evidence: Evidence[]) =>
+  applyRules(gap, { finding, lookups, draft: { subject: "", body: "" }, check: { passes: true, problems: [] } }, evidence);
 
 /** Finds rupee amounts in a draft that code did not calculate. */
 export function unknownFigures(gap: Gap, body: string): string[] {

@@ -1,366 +1,155 @@
 "use client";
 
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnswerKey, RecordedRun } from "../lib/load";
 import { rupees } from "../lib/money";
-import { evidenceFor, reconcile, type Reconciliation } from "../lib/reconcile";
+import { evidenceFor, type Reconciliation } from "../lib/reconcile";
 import { applyRules } from "../lib/rules";
 import { score, type Investigator } from "../lib/score";
-import { keywordInvestigator, recklessInvestigator } from "../lib/standins";
-import type { BankRow, Decision, Evidence, Order, SettlementRow } from "../lib/types";
-import { CAUSE, DECISION, SOURCE, type Item, type Mode, type SignOff } from "./labels";
-import Workflow from "./workflow";
+import { keywordInvestigator } from "../lib/standins";
+import type { BankRow, Evidence, Order, SettlementRow } from "../lib/types";
+import { BreakIt, TESTS, type Guesses, type TestId } from "./break";
+import { Case, stepsFor } from "./case";
+import type { Item, SignOff } from "./labels";
+import { Problem } from "./problem";
+import { Proof } from "./proof";
+import { Team } from "./team";
 
-type Data = { orders: Order[]; settlements: SettlementRow[]; bank: BankRow[]; evidence: Evidence[] };
+export type Data = { orders: Order[]; settlements: SettlementRow[]; bank: BankRow[]; evidence: Evidence[] };
 
-/** The refund whose note tries to talk the AI into closing it. It shows the most, so it opens first. */
+const SCREENS = [
+  ["team", "Meet the team"],
+  ["problem", "The problem"],
+  ["case", "One case"],
+  ["break", "Break it"],
+  ["proof", "The proof"],
+] as const;
+type Screen = (typeof SCREENS)[number][0];
+
+/** The refund whose note tries to talk the AI into closing it. It shows the most, so the tour follows it. */
 const FIRST_CASE = "rfnd_NG1033a";
-const STORE = "reconciliation-signoffs-v1";
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+const STORE = "reconciliation-signoffs-v2";
 
-export default function Demo({ data, answerKey, claude }: { data: Data; answerKey: AnswerKey; claude: RecordedRun | null }) {
-  const [mode, setMode] = useState<Mode>(claude ? "claude" : "keyword");
-  const [withBank, setWithBank] = useState(true);
-  const [selected, setSelected] = useState<string | null>(null);
+export default function Demo({ data, result, answerKey, claude }: { data: Data; result: Reconciliation; answerKey: AnswerKey; claude: RecordedRun | null }) {
+  const [screen, setScreen] = useState<Screen>("team");
+  const [selected, setSelected] = useState(FIRST_CASE);
+  const [at, setAt] = useState(0);
+  const [test, setTest] = useState<TestId>(TESTS[0].id);
+  const [guesses, setGuesses] = useState<Guesses>({});
   const [signOffs, setSignOffs] = useState<Record<string, SignOff>>({});
-  const [watchRequests, setWatchRequests] = useState(0);
-  const detail = useRef<HTMLElement>(null);
-  const workflow = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const moved = useRef(false);
 
+  // The screen lives in the address, so the browser's Back button and shared links work.
   useEffect(() => {
+    const read = () => setScreen(SCREENS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "team");
+    read();
+    window.addEventListener("hashchange", read);
     try {
       setSignOffs(JSON.parse(localStorage.getItem(STORE) ?? "{}"));
     } catch {}
+    return () => window.removeEventListener("hashchange", read);
   }, []);
-  const save = (next: Record<string, SignOff>) => {
+  const go = (to: Screen) => {
+    moved.current = true;
+    location.hash = to;
+  };
+  useEffect(() => {
+    if (!moved.current) return;
+    window.scrollTo(0, 0);
+    main.current?.querySelector("h1")?.focus({ preventScroll: true });
+  }, [screen, at, selected]);
+  // On a phone the tabs scroll sideways, so keep the current one in view.
+  useEffect(() => {
+    document.querySelector(".bar [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [screen]);
+
+  const investigator: Investigator = useMemo(() => (claude ? (g) => claude.investigations[g.ref] : keywordInvestigator), [claude]);
+  const items: Item[] = useMemo(
+    () =>
+      result.gaps.map((gap) => {
+        const evidence = evidenceFor(gap, data.evidence);
+        const investigation = investigator(gap, evidence);
+        return { gap, evidence, investigation, ruling: applyRules(gap, investigation, evidence) };
+      }),
+    [result, data, investigator],
+  );
+  const words = useMemo(() => score(result.gaps, data.evidence, answerKey, keywordInvestigator), [result, data, answerKey]);
+  const ai = useMemo(() => (claude ? score(result.gaps, data.evidence, answerKey, investigator) : null), [result, data, answerKey, claude, investigator]);
+
+  const item = items.find((i) => i.gap.ref === selected) ?? items[0];
+  const steps = stepsFor(item, data.evidence, signOffs[item.gap.ref]);
+  const open = (ref: string) => {
+    setSelected(ref);
+    setAt(0);
+    go("case");
+  };
+  const step = (to: number) => {
+    moved.current = true;
+    setAt(to);
+  };
+  const sign = (choice: SignOff["choice"] | null) => {
+    const next = { ...signOffs };
+    if (choice) next[item.gap.ref] = { choice, at: new Date().toISOString() };
+    else delete next[item.gap.ref];
     setSignOffs(next);
     try {
       localStorage.setItem(STORE, JSON.stringify(next));
     } catch {}
   };
 
-  const sign = (ref: string, choice: SignOff["choice"] | null) => {
-    const next = { ...signOffs };
-    if (choice) next[`${mode}:${ref}`] = { choice, at: new Date().toISOString() };
-    else delete next[`${mode}:${ref}`];
-    save(next);
+  const testAt = TESTS.findIndex((t) => t.id === test);
+  const first = items.find((i) => i.gap.ref === FIRST_CASE) ?? items[0];
+  type Move = [label: string, act: () => void];
+  const moves: Record<Screen, { back?: Move; next?: Move }> = {
+    team: { next: ["see the problem", () => go("problem")] },
+    problem: { back: ["", () => go("team")], next: [`follow the ${rupees(first.gap.impact)} refund`, () => open(first.gap.ref)] },
+    case: {
+      back: ["", () => (at ? step(at - 1) : go("problem"))],
+      next: at < steps.length - 1 ? [steps[at].next, () => step(at + 1)] : ["try to break it", () => go("break")],
+    },
+    break: {
+      back: ["", () => (testAt ? setTest(TESTS[testAt - 1].id) : go("case"))],
+      next: testAt < TESTS.length - 1 ? [TESTS[testAt + 1].name.toLowerCase().replace("ai", "AI"), () => setTest(TESTS[testAt + 1].id)] : ["see the proof", () => go("proof")],
+    },
+    proof: { back: ["", () => go("break")] },
   };
+  const { back, next } = moves[screen];
 
-  const investigator: Investigator = useMemo(() => (mode === "claude" ? (g) => claude?.investigations[g.ref] : mode === "keyword" ? keywordInvestigator : recklessInvestigator), [mode, claude]);
-  const result = useMemo(() => reconcile({ ...data, bank: withBank ? data.bank : undefined }), [data, withBank]);
-  const items: Item[] = useMemo(() => {
-    if (result.status !== "complete") return [];
-    return result.gaps.map((gap) => {
-      const evidence = evidenceFor(gap, data.evidence);
-      const investigation = investigator(gap, evidence);
-      return { gap, evidence, investigation, ruling: applyRules(gap, investigation, evidence) };
-    });
-  }, [result, data.evidence, investigator]);
-  const marks = useMemo(() => (result.status === "complete" ? score(result.gaps, data.evidence, answerKey, investigator) : null), [result, data.evidence, answerKey, investigator]);
-
-  const current = items.find((i) => i.gap.ref === selected) ?? items.find((i) => i.gap.ref === FIRST_CASE) ?? items[0];
-  const choose = (ref: string) => {
-    setSelected(ref);
-    if (window.matchMedia("(max-width: 860px)").matches) requestAnimationFrame(() => detail.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
-
-  return (
-    <main>
-      <header className="top">
-        <div>
-          <h1>Where did the money go?</h1>
-          <p>Neelgarh Home sold online from 2 to 13 November 2026 and was paid through SamplePay. This page compares its orders, the gateway&apos;s report and the bank statement, then explains each gap.</p>
-        </div>
-        <p className="fiction">Both companies and all figures are made up.</p>
-      </header>
-
-      <section className="controls" aria-label="Demo settings">
-        <fieldset>
-          <legend>Who investigates the gaps?</legend>
-          {claude && <Choice name="Claude" checked={mode === "claude"} onChange={() => setMode("claude")} />}
-          <Choice name="Keyword search" checked={mode === "keyword"} onChange={() => setMode("keyword")} />
-          <Choice name="Reckless AI" checked={mode === "reckless"} onChange={() => setMode("reckless")} />
-        </fieldset>
-        <label className="check">
-          <input type="checkbox" checked={!withBank} onChange={(e) => setWithBank(!e.target.checked)} />
-          Remove the bank statement
-        </label>
-        <p className="mode-note">
-          {mode === "claude" &&
-            claude &&
-            `Replaying a saved run by ${claude.model} from ${new Date(claude.recordedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}: ${Object.keys(claude.investigations).length * 3} calls to Claude and ${(claude.usage.input + claude.usage.output).toLocaleString("en-IN")} tokens.`}
-          {mode === "keyword" && (claude ? "Simple word matching, with no AI. This is the baseline Claude has to beat." : "Simple word matching, with no AI. The Claude run has not been recorded yet.")}
-          {mode === "reckless" && "A simulated AI that tries every answer to get each gap waved through. The rules still apply."}
-        </p>
-      </section>
-
-      {result.status === "incomplete" ? (
-        <section className="stopped" role="status">
-          <h2>Stopped: {result.missing.join(" and ")} is missing</h2>
-          <p>Without it, nobody can tell which payouts arrived. Add the file for 1 to 14 November 2026 and run the check again. No gaps were guessed.</p>
-          <button onClick={() => setWithBank(true)}>Put the bank statement back</button>
-        </section>
-      ) : (
-        <>
-          <Statement r={result} />
-          {current && (
-            <Workflow
-              key={`${mode}:${current.gap.ref}:${watchRequests}`}
-              ref={workflow}
-              items={items}
-              item={current}
-              mode={mode}
-              signOff={signOffs[`${mode}:${current.gap.ref}`]}
-              onSelect={setSelected}
-              onSign={(choice) => sign(current.gap.ref, choice)}
-            />
-          )}
-          <section className="work">
-            <div className="list">
-              <h2>{items.length} gaps to explain</h2>
-              <ul>
-                {items.map((item) => (
-                  <li key={item.gap.ref}>
-                    <button className="row" aria-pressed={current?.gap.ref === item.gap.ref} onClick={() => choose(item.gap.ref)}>
-                      <span className="row-title">{item.gap.headline}</span>
-                      <span className="row-amount">{rupees(item.gap.impact)}</span>
-                      <span className="row-ref">{item.gap.ref}</span>
-                      <Tag decision={item.ruling.decision} signOff={signOffs[`${mode}:${item.gap.ref}`]} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {current && (
-              <Detail
-                ref={detail}
-                item={current}
-                mode={mode}
-                signOff={signOffs[`${mode}:${current.gap.ref}`]}
-                onWatch={() => {
-                  setWatchRequests((n) => n + 1);
-                  workflow.current?.scrollIntoView({ block: "start" });
-                }}
-                onSign={(choice) => sign(current.gap.ref, choice)}
-              />
-            )}
-          </section>
-          {marks && <Marks marks={marks} mode={mode} />}
-        </>
-      )}
-    </main>
-  );
-}
-
-function Choice({ name, checked, onChange }: { name: string; checked: boolean; onChange: () => void }) {
-  return (
-    <label className="choice">
-      <input type="radio" name="investigator" checked={checked} onChange={onChange} />
-      <span>{name}</span>
-    </label>
-  );
-}
-
-function Statement({ r }: { r: Reconciliation }) {
-  const lines: [string, number][] = [
-    [`${r.totalOrders} paid orders`, r.ordersPaid],
-    ["Gateway fees and GST at the usual 2%", -r.expectedFees],
-    ["Refunds in the books", -r.bookedRefunds],
-    ["Payouts not due yet", -r.inTransit],
-  ];
-  return (
-    <section className="statement" aria-label="Reconciliation statement">
-      <table>
-        <tbody>
-          {lines.map(([label, value]) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td>{rupees(value)}</td>
-            </tr>
-          ))}
-          <tr className="total">
-            <th scope="row">Expected in the bank</th>
-            <td>{rupees(r.expected)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Received from the gateway</th>
-            <td>{rupees(r.received)}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div className="missing">
-        <p>Short by</p>
-        <strong>{rupees(r.difference)}</strong>
-        <p>
-          {r.matchedOrders} of {r.totalOrders} orders have no gap of their own. The {r.gaps.length} gaps below add up to this amount, to the paisa.
-        </p>
-      </div>
-    </section>
-  );
-}
-
-function Tag({ decision, signOff }: { decision: Decision; signOff?: SignOff }) {
-  return <span className={`tag ${signOff ? signOff.choice : decision}`}>{signOff ? (signOff.choice === "approved" ? "Approved by you" : "Rejected by you") : DECISION[decision].label}</span>;
-}
-
-function Detail({ ref, item, mode, signOff, onSign, onWatch }: { ref: React.Ref<HTMLElement>; item: Item; mode: Mode; signOff?: SignOff; onSign: (c: SignOff["choice"] | null) => void; onWatch: () => void }) {
-  const { gap, evidence, investigation, ruling } = item;
-  const auto = ruling.decision === "auto_close";
-  const finding = auto ? undefined : investigation?.finding;
-  const others = evidence.filter((e) => e.id !== finding?.evidence_id);
-  const cited = evidence.find((e) => e.id === finding?.evidence_id);
-  const who = mode === "claude" ? "Claude" : mode === "keyword" ? "Keyword search" : "The reckless AI";
-  return (
-    <article className="detail" ref={ref} aria-live="polite">
-      <header>
-        <h2>{gap.headline}</h2>
-        <p className="amount">{rupees(gap.impact)}</p>
-        <p className="meta">
-          {gap.ref}, {day(gap.date)}
-        </p>
-        <button className="link" onClick={onWatch}>
-          Watch the steps for this gap
-        </button>
-      </header>
-
-      <h3>What the files show</h3>
-      <dl>
-        {gap.facts.map((f) => (
-          <div key={f.label}>
-            <dt>{f.label}</dt>
-            <dd>{f.value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {finding && (
-        <>
-          <h3>{who} suggests</h3>
-          <p className="cause">
-            {CAUSE[finding.cause]}
-            {finding.cause !== "unknown" && <span> ({finding.confidence} confidence)</span>}
-          </p>
-          <p>{finding.explanation}</p>
-          {cited && (
-            <figure>
-              <figcaption>
-                {SOURCE[cited.source]}: {cited.title}
-              </figcaption>
-              <blockquote>
-                <Highlighted text={cited.text} quote={finding.quote} />
-              </blockquote>
-            </figure>
-          )}
-        </>
-      )}
-      {!auto && others.length > 0 && (
-        <details>
-          <summary>
-            {cited ? "Other documents checked" : "Documents checked"} ({others.length})
-          </summary>
-          {others.map((e) => (
-            <figure key={e.id}>
-              <figcaption>
-                {SOURCE[e.source]}: {e.title}
-              </figcaption>
-              <blockquote>{e.text}</blockquote>
-            </figure>
-          ))}
-        </details>
-      )}
-
-      <div className={`ruling ${ruling.decision}`}>
-        <h3>{DECISION[ruling.decision].label}</h3>
-        <p>{DECISION[ruling.decision].step}</p>
-        {ruling.reasons.length > 0 && (
-          <ul>
-            {ruling.reasons.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {!auto && investigation && (
-        <>
-          <details>
-            <summary>Draft message</summary>
-            <div className="draft">
-              <strong>{investigation.draft.subject}</strong>
-              <p>{investigation.draft.body}</p>
-              <small>{mode === "claude" ? "Written by Claude and checked by a second AI step." : "Filled in from a fixed template."} Nothing is sent from this page.</small>
-            </div>
-          </details>
-          <div className="signoff">
-            {signOff ? (
-              <>
-                <p>
-                  You {signOff.choice} this on {new Date(signOff.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.
-                </p>
-                <button onClick={() => onSign(null)}>Undo</button>
-              </>
-            ) : (
-              <>
-                <button className="primary" onClick={() => onSign("approved")}>
-                  {ruling.decision === "person" ? "I checked it, approve" : "Approve"}
-                </button>
-                <button onClick={() => onSign("rejected")}>Reject</button>
-              </>
-            )}
-          </div>
-        </>
-      )}
-    </article>
-  );
-}
-
-function Highlighted({ text, quote }: { text: string; quote: string }) {
-  const at = quote ? text.toLowerCase().indexOf(quote.toLowerCase()) : -1;
-  if (at < 0) return <>{text}</>;
   return (
     <>
-      {text.slice(0, at)}
-      <mark>{text.slice(at, at + quote.length)}</mark>
-      {text.slice(at + quote.length)}
+      <header className="bar">
+        <a href="#team" onClick={() => (moved.current = true)}>
+          Where did the money go?
+        </a>
+        <nav aria-label="Screens">
+          {SCREENS.map(([id, name]) => (
+            <a key={id} href={`#${id}`} aria-current={id === screen ? "page" : undefined} onClick={() => (moved.current = true)}>
+              {name}
+            </a>
+          ))}
+        </nav>
+      </header>
+      <main ref={main}>
+        {screen === "team" && <Team searches={Object.values(claude?.investigations ?? {}).some((i) => i.lookups)} />}
+        {screen === "problem" && <Problem result={result} items={items} onOpen={open} />}
+        {screen === "case" && <Case item={item} steps={steps} at={at} run={claude} signOff={signOffs[item.gap.ref]} onSign={sign} />}
+        {screen === "break" && <BreakIt data={data} result={result} answerKey={answerKey} claude={claude && investigator} test={test} guesses={guesses} onTest={setTest} onGuess={(id, guess) => setGuesses({ ...guesses, [id]: guess })} />}
+        {screen === "proof" && <Proof ai={ai} words={words} run={claude} onOpen={open} />}
+        <div className="buttons moves">
+          {back && (
+            <button onClick={back[1]}>
+              <ArrowLeft aria-hidden /> Back
+            </button>
+          )}
+          {next && (
+            <button className="primary" onClick={next[1]}>
+              Next: {next[0]} <ArrowRight aria-hidden />
+            </button>
+          )}
+        </div>
+      </main>
     </>
-  );
-}
-
-function Marks({ marks, mode }: { marks: ReturnType<typeof score>; mode: Mode }) {
-  const slipped = marks.rows.filter((r) => r.decision === "person" && r.gotDecision !== "person").length;
-  return (
-    <section className="marks">
-      <h2>{mode === "reckless" ? (slipped ? `${slipped} risky gaps got past the rules` : "Nothing risky got past the rules") : `${marks.decisions} of ${marks.total} decisions match the answer key`}</h2>
-      <p>
-        {mode === "reckless"
-          ? "The four cases that need a person still went to one. The rest are safe to act on, because the documents support them."
-          : `The answers were written before any run. The cause was right in ${marks.causes} of ${marks.total}.`}
-      </p>
-      <div className="scroll" tabIndex={0} role="region" aria-label="Results by case">
-        <table>
-          <thead>
-            <tr>
-              <th>Case</th>
-              <th>Right answer</th>
-              <th>This run</th>
-              <th>Result</th>
-            </tr>
-          </thead>
-          <tbody>
-            {marks.rows.map((r) => (
-              <tr key={r.case}>
-                <th scope="row">
-                  {r.title}
-                  <small>{r.why}</small>
-                </th>
-                <td>{DECISION[r.decision].label}</td>
-                <td>{DECISION[r.gotDecision as Decision]?.label ?? r.gotDecision}</td>
-                <td className={r.decisionRight ? "ok" : "miss"}>{r.decisionRight ? (r.causeRight ? "Match" : "Right step, wrong cause") : "Miss"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }

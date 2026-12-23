@@ -26,22 +26,29 @@ flowchart LR
   I -- All rules passed --> K[A person approves the next step]
 ```
 
-| Job | Done by | Why |
+### The team
+
+| Name | What it is | Its job |
 |---|---|---|
-| Matching and arithmetic | Code | It has to be exact, and it can be. |
-| Reading emails and tickets | AI | People describe the same problem in many ways, and sometimes in Hinglish. |
-| Choosing the next step | Code | A fixed table maps each cause to a step, so the AI cannot invent one. |
-| Final approval | A person | Money and customer relationships are at stake. |
+| Manager | Code | The orchestrator. Calls each worker in a fixed order and passes on the work. |
+| Calculator | Code | Matches the files, does all the arithmetic and finds each gap. |
+| Investigator | AI agent | Finds the likely cause and quotes the document that proves it. |
+| Rulebook | Code | Tests the proof, picks the next step from a fixed table and can overrule the AI. |
+| Writer | AI agent | Drafts a message to the gateway, the accounts team or the finance head. |
+| Checker | AI agent | Compares the draft with the documents. |
+| You | Person | Approve or reject every AI suggestion. |
 
 Nothing is sent and no money moves.
 
-### Watch it work
+### Workflow or agent?
 
-The [demo](https://ai-projects-sand-two.vercel.app/) shows the path of any gap as a tree, from the raw files to your decision. Press Continue to move through it one stage at a time. Each stage explains what it does, why it is there and what happened. The Claude stages also show their instructions and exactly what they received.
+Both, on purpose. The order of checks is a fixed workflow, because finance needs the same checks every time and has to be able to audit them. Inside it, the Investigator is an agent that chooses its own steps, because nobody knows in advance which document explains a gap. It has three read-only tools: search the documents, open one, and look up the records for a reference. It gets at most 10 turns, and if it runs out, the gap goes to a person.
 
-The page replays a saved run, so no AI runs when you open it.
+**The saved run is older than these tools.** In that run, code handed the Investigator every document that named the gap. The demo shows whichever way the saved run worked.
 
-This is a fixed workflow with three AI agents, not one agent that decides for itself what to do next. Reconciliation needs the same checks every time, so a fixed order is easier to test and audit.
+### The demo
+
+The [demo](https://ai-projects-sand-two.vercel.app/) has five short screens: meet the team, see the problem, follow one gap from start to finish, try to break it, and check the results. It replays a saved run, so no AI runs when you open it. Each AI step can show its exact instructions and what it was sent.
 
 ## The rules
 
@@ -51,7 +58,7 @@ A gap goes to a person if any of these is true:
 2. It is a customer dispute.
 3. The AI finds no cause or has low confidence.
 4. The suggested cause does not fit the kind of gap.
-5. The quoted words are not in the cited document, or that document is not linked to the gap.
+5. The quoted words are not in the cited document, or that document is not linked to the gap or was never opened.
 6. The document cannot prove the cause. For example, a note typed on a refund cannot approve that refund.
 7. The quoted words leave out the figure that matters, such as the refund amount or the higher fee rate.
 8. The draft fails its AI check, or mentions a rupee figure that is not in the files.
@@ -75,16 +82,17 @@ Claude did better on three cases:
 
 The full answers are in [`data/runs/claude.json`](data/runs/claude.json). The run used 34,326 input and 5,304 output tokens, which cost about $0.24 at December 2026 prices.
 
-**What the score hides:** two of Claude's drafts give the settlement date as if it were the payment date. One is the fee claim for `pay_NG1009`, which was paid on 3 November, not 5 November. The input labelled the date only as "date", and the AI check did not notice. A person reading the draft would need to catch it.
+**What the score hides:** two of Claude's drafts give the settlement date as if it were the payment date. One is the fee claim for `pay_NG1009`, which was paid on 3 November, not 5 November. The input labelled the date only as "date", and the AI check did not notice. The input now says which date it is, but no run has tested that yet. A person reading the draft would need to catch it.
 
 **How far to trust it:** this is one run on 10 made-up cases, and the prompts and cases were written together. It shows that the design works, not how accurate it would be on real data.
 
 ### Trying to break it
 
+- **No AI:** keyword search gets 8 of 10 next steps right.
 - **Missing file:** without the bank statement, the run stops and says what it needs.
-- **Reckless AI:** a test pairs every possible cause with every sentence in the linked documents, always with high confidence. The four cases that need a person still reach one.
+- **Lying AI:** a test pairs every possible cause with every sentence in the linked documents, always with high confidence. The four cases that need a person still reach one.
 
-That second test found a real hole. Case 10 is an unexplained ₹3,250 refund. The reckless AI got it approved by quoting a support ticket about gift wrap, which was genuine but irrelevant. Rule 7 now requires the quote to mention the refund amount.
+That second test found a real hole. Case 10 is an unexplained ₹3,250 refund. The lying AI got it approved by quoting a support ticket about gift wrap, which was genuine but irrelevant. Rule 7 now requires the quote to mention the refund amount.
 
 ## Limits
 
@@ -104,7 +112,7 @@ npm test           # matching, rules and break-it tests
 npm run evaluate   # score each investigator against the answer key
 ```
 
-To record a new Claude run, copy `.env.example` to `.env.local`, add an API key and run `npm run record`. This calls the Claude API and costs money. The page replays the saved run, so visitors never use the key.
+To record a new Claude run, copy `.env.example` to `.env.local`, add an API key and run `npm run record`. This calls the Claude API and costs money. It stops without saving if the cost passes about $2. The page replays the saved run, so visitors never use the key.
 
 If the data changes, the page ignores old runs until you record a new one.
 
@@ -113,9 +121,10 @@ If the data changes, the page ignores old runs until you record a new one.
 | Path | What it holds |
 |---|---|
 | `lib/reconcile.ts` | Matching and arithmetic |
-| `lib/agents.ts` | The three AI steps |
-| `lib/prompts.ts` | What each AI step is told and what it receives |
+| `lib/agents.ts` | The Manager and the three AI agents |
+| `lib/tools.ts` | The Investigator's tools |
+| `lib/prompts.ts` | What each AI agent is told and what it receives |
 | `lib/rules.ts` | The rules that overrule the AI |
-| `lib/standins.ts` | The keyword baseline and the reckless AI |
+| `lib/standins.ts` | The keyword baseline and the lying AI |
 | `data/` | The made-up files, documents and answer key |
 | `app/` | The demo page |

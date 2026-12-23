@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseBank, parseOrders, parseSettlements } from "./csv";
-import type { Decision, Evidence, Investigation } from "./types";
+import type { Agent, Decision, Evidence, Investigation } from "./types";
 
 const path = (name: string) => join(process.cwd(), "data", name);
 const read = (name: string) => readFileSync(path(name), "utf8");
@@ -15,6 +15,8 @@ export type RecordedRun = {
   recordedAt: string;
   dataHash: string;
   usage: { input: number; output: number };
+  /** The standing instructions each agent had in this run. */
+  instructions: Record<Agent, string>;
   investigations: Record<string, Investigation>;
 };
 
