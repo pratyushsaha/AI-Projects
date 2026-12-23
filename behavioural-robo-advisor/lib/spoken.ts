@@ -77,6 +77,8 @@ export function inWords(f: Figures): string {
 
 const NUMBER: Record<string, number> = { zero: 0, ek: 1, one: 1, do: 2, two: 2, teen: 3, three: 3, char: 4, chaar: 4, four: 4, panch: 5, paanch: 5, five: 5, che: 6, chhe: 6, chah: 6, six: 6, saat: 7, seven: 7, aath: 8, eight: 8, nau: 9, nine: 9, das: 10, dus: 10, ten: 10, barah: 12, twelve: 12, pandrah: 15, fifteen: 15, bees: 20, twenty: 20, pachees: 25, pachis: 25, tees: 30, thirty: 30, chalis: 40, forty: 40, pachas: 50, pachaas: 50, fifty: 50, sau: 100, hundred: 100, dedh: 1.5, dhai: 2.5, adhai: 2.5 };
 const SIZE: Record<string, number> = { k: 1_000, hazar: 1_000, hazaar: 1_000, thousand: 1_000, l: 1_00_000, lac: 1_00_000, lakh: 1_00_000, lakhs: 1_00_000, cr: 1_00_00_000, crore: 1_00_00_000, crores: 1_00_00_000 };
+/** Added to the number that follows: "sawa do" is 2.25. On their own before a size, "sawa lakh" is 1.25 lakh. */
+const PART_OF: Record<string, number> = { sadhe: 0.5, saadhe: 0.5, sawa: 0.25, sava: 0.25, paune: -0.25 };
 const MONTH = /^(mahina|mahine|maheene|month|months)$/;
 const YEAR = /^(saal|sal|year|years|yr|yrs)$/;
 const HALF = /^(aadha|adha|aadhi|adhi|aadhe|half)$/;
@@ -100,7 +102,8 @@ export function plainFigures(topic: FigureTopic, typed: string, year = new Date(
       if (last && !range) return null;
       found.push({ n: n + add, size: 1 });
       add = 0;
-    } else if (w === "sadhe" || w === "saadhe") add = 0.5;
+    } else if (Object.hasOwn(PART_OF, w)) add = PART_OF[w];
+    else if (Object.hasOwn(SIZE, w) && !last && Math.abs(add) === 0.25) { found.push({ n: 1 + add, size: SIZE[w] }); add = 0; }
     else if (Object.hasOwn(SIZE, w)) { if (!last || last.size > 1) return null; last.size = SIZE[w]; }
     else if (w === "se" || w === "to") range = true;
     else if (HALF.test(w)) half = true;

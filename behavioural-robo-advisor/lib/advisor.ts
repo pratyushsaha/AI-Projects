@@ -44,7 +44,7 @@ const ABOUT_MOMENT: Record<Moment, string> = {
   you: "They have finished. Write about how they behave with money, and look for places where what they said, what they did in the games and what they did later differ.",
 };
 
-const LANGUAGE = `They may write in English, Hindi or Hinglish, with spelling mistakes and short forms. In Hinglish, "aadha" is half, "dedh" is 1.5, "dhai" is 2.5, "sadhe teen" is 3.5, "hazaar" or "k" is a thousand, 1 lakh is 100000 and 1 crore is 10000000. Always reply in simple English.`;
+const LANGUAGE = `They may write in English, Hindi or Hinglish, with spelling mistakes and short forms. In Hinglish, "aadha" is half, "dedh" is 1.5, "dhai" is 2.5, "sadhe teen" is 3.5, "sawa do" is 2.25, "sawa lakh" is 1.25 lakh, "paune do" is 1.75, "hazaar" or "k" is a thousand, 1 lakh is 100000 and 1 crore is 10000000. Always reply in simple English.`;
 
 const READ = `${VOICE}
 
@@ -77,7 +77,7 @@ The player was asked what they are saving for, and typed their own answer. Work 
 
 - "way" is "known" if they named something to save for, "grow" if they only want their money to grow, and "rough" if it is unclear.
 - "kind" is the listed kind that fits best, "other" if they named something that fits none, and null unless "way" is "known".
-- "name" is what they would call it, in at most 5 English words, such as "My sister's wedding". No people's names and no figures.
+- "name" is what they would call it, in at most 5 English words, such as "My sister's wedding". No people's names, figures or dates.
 - "low" and "high" are the full cost in rupees, the same if they gave one figure. "share" is the percent the player pays: "aadha main dunga, baaki papa" is 50. "years" is whole years from this_year.
 - Use null for anything they did not say, and never use a typical figure of your own.`;
 
