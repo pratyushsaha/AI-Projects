@@ -5,7 +5,7 @@ import { z } from "zod";
 import { problemWith } from "./figures";
 import { GOALS } from "./goals";
 import { evidenceFor, type Insight, type Moment, WANTED, wrongAboutGoals } from "./insights";
-import { type Field, FIELDS, type Figures, FIGURES, type FigureTopic, sane } from "./spoken";
+import { type Field, FIELDS, type Figures, FIGURES, type FigureTopic, sane, withDigits } from "./spoken";
 import { askedAs, factsFor, type Heard, type Idea, ideaFacts, type ReadTopic, type Reply, type TextInput, type Wish } from "./steps";
 import { KINDS, type Player } from "./types";
 
@@ -77,7 +77,7 @@ The player was asked what they are saving for, and typed their own answer. Work 
 
 - "way" is "known" if they named something to save for, "grow" if they only want their money to grow, and "rough" if it is unclear.
 - "kind" is the listed kind that fits best, "other" if they named something that fits none, and null unless "way" is "known".
-- "name" is what they would call it, in at most 5 English words, such as "My sister's wedding". No people's names, figures or dates.
+- "name" is what they would call it, in at most 5 English words, such as "My sister's wedding". No people's names, figures or dates, so "2 saal mein bike" is "My new bike".
 - "low" and "high" are the full cost in rupees, the same if they gave one figure. "share" is the percent the player pays: "aadha main dunga, baaki papa" is 50. "years" is whole years from this_year.
 - Use null for anything they did not say, and never use a typical figure of your own.`;
 
@@ -168,7 +168,7 @@ export function readTyped(client: Anthropic, topic: ReadTopic, typed: string): P
 export function readFigures(client: Anthropic, topic: FigureTopic, typed: string): Promise<Result<Figures>> {
   const fields = FIGURES[topic].fields as readonly Field[];
   const schema = z.object(Object.fromEntries(fields.map((f) => [f, z.number().nullable()])));
-  const facts = { question: FIGURES[topic].ask, this_year: new Date().getFullYear(), fields: Object.fromEntries(fields.map((f) => [f, FIELDS[f].means])), they_typed: typed };
+  const facts = { question: FIGURES[topic].ask, this_year: new Date().getFullYear(), fields: Object.fromEntries(fields.map((f) => [f, FIELDS[f].means])), they_typed: withDigits(typed) };
   return twice(async (fix) => {
     const { data, problem, usage } = await call(client, MEASURE, { ...facts, ...fix }, schema);
     if (!data) return reject(usage, problem);
@@ -179,7 +179,7 @@ export function readFigures(client: Anthropic, topic: FigureTopic, typed: string
 
 /** Turns "2 saal mein bike leni hai" into the start of a goal. */
 export function readWish(client: Anthropic, typed: string): Promise<Result<Wish>> {
-  const facts = { this_year: new Date().getFullYear(), kinds: KINDS.map((kind) => ({ kind, means: `${GOALS[kind].name}: ${GOALS[kind].hint}` })), they_typed: typed };
+  const facts = { this_year: new Date().getFullYear(), kinds: KINDS.map((kind) => ({ kind, means: `${GOALS[kind].name}: ${GOALS[kind].hint}` })), they_typed: withDigits(typed) };
   const n = z.number().nullable();
   const schema = z.object({ way: z.enum(["known", "rough", "grow"]), kind: z.enum(KINDS).nullable(), name: z.string().nullable(), low: n, high: n, share: n, years: n });
   return twice(async (fix) => {
@@ -187,7 +187,7 @@ export function readWish(client: Anthropic, typed: string): Promise<Result<Wish>
     if (!data) return reject(usage, problem);
     const known = data.way === "known" && data.kind !== null;
     const name = data.name?.trim() || null;
-    const wrong = known && name ? problemWith(name, typed, 40) : null;
+    const wrong = known && name ? problemWith(name, facts.they_typed, 40) : null;
     if (wrong) return reject(usage, wrong);
     const figures = (known && sane("cost", { low: data.low, high: data.high, share: data.share, years: data.years })) || {};
     return { data: { way: known ? "known" : data.way === "grow" ? "grow" : "rough", kind: known ? data.kind : null, name: known ? name : null, low: figures.low ?? null, high: figures.high ?? null, share: figures.share ?? null, years: figures.years ?? null }, problem: "", usage };

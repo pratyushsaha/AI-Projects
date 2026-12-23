@@ -39,6 +39,7 @@ const SAID: [FigureTopic, string, Figures][] = [
   ["share", "5 lakh tak main de sakta hoon, baaki loan", { part: 5_00_000 }],
   ["share", "pata nahi yaar", {}],
   ["cost", "pachees tees lakh ke beech", { low: 25_00_000, high: 30_00_000 }],
+  ["cost", "sadhe chaar lakh kharcha hoga", { low: 4_50_000, high: 4_50_000 }],
   ["cost", "sawa do lakh lagega shayad", { low: 2_25_000, high: 2_25_000 }],
   ["cost", "about 12 lakh, I'll pay a third", { low: 12_00_000, high: 12_00_000, share: 33 }],
   ["years", "beti abhi 10 ki hai, 18 pe chahiye", { years: 8 }],

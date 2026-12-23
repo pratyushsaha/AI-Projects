@@ -87,6 +87,19 @@ const PERCENT = /^(%|percent|pratishat|fisadi)$/;
 /** Words that change nothing. Any other word sends the answer to the AI, because it could change the meaning: "25% papa denge". */
 const FILLER = /^(rs|inr|rupees|rupee|rupaye|rupay|about|around|roughly|approx|almost|lagbhag|kareeb|karib|bas|sirf|only|main|dunga|dungi|doonga|doongi|box|boxes|dabbe|mein|me|in|of|it|ka|ke|ki|par|per|har|every|a)$/;
 
+/** Writes "sadhe chaar lakh" as "4.5 lakh" and "dhai" as "2.5" before the AI reads an answer, because it often gets these words wrong. */
+export function withDigits(typed: string): string {
+  return typed
+    .replace(/\b(sadhe|saadhe|sawa|sava|paune)\s+(\d+(?:\.\d+)?|[a-z]+)\b/gi, (all, part: string, next: string) => {
+      const add = PART_OF[part.toLowerCase()];
+      const word = next.toLowerCase();
+      const n = /^\d/.test(next) ? Number(next) : Object.hasOwn(NUMBER, word) ? NUMBER[word] : null;
+      if (n !== null) return String(n + add);
+      return Object.hasOwn(SIZE, word) && Math.abs(add) === 0.25 ? `${1 + add} ${next}` : all;
+    })
+    .replace(/\b(dedh|dhai|adhai)\b/gi, (w) => String(NUMBER[w.toLowerCase()]));
+}
+
 /** Reads an answer only when every word in it is understood. Null means the AI should read it. */
 export function plainFigures(topic: FigureTopic, typed: string, year = new Date().getFullYear()): Figures | null {
   if (topic === "month") return null;

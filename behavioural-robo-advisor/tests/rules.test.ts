@@ -10,7 +10,7 @@ import { rupees } from "../lib/money";
 import { bestMix, equityCap, FRONTIER, LIMITS, mixFor, volatility } from "../lib/portfolio";
 import { assess, assessRisk, didScore, oddsFor, saidScore, thisMonth } from "../lib/profile";
 import { inputOf, mark, players } from "../lib/score";
-import { type Figures, type FigureTopic, inWords, plainFigures, sane } from "../lib/spoken";
+import { type Figures, type FigureTopic, inWords, plainFigures, sane, withDigits } from "../lib/spoken";
 import { ABOUT, type About, askedAs, factsFor, goalFrom, moreTime, plainIdeas, plainText, READ_TOPICS, sameAsLabel, type Wish, withFigures } from "../lib/steps";
 import { type Answer, KINDS, newPlayer, PARTS, type Player, PlayerSchema } from "../lib/types";
 
@@ -264,6 +264,9 @@ describe("answers in the player's own words", () => {
   it.each<[FigureTopic, string]>([
     ["share", "25% papa denge"], ["share", "aadha main dunga, baaki papa"], ["share", "nahi dunga"], ["cost", "25"], ["cost", "aadha"], ["safety", "6 se 8 mahine"], ["years", "jab beti 18 ki hogi"], ["boxes", "200"], ["stake", "20 hazaar"], ["month", "60k salary"], ["cost", "constructor"],
   ])("leaves %s “%s” to the AI, because code could get it wrong", (topic, typed) => expect(read(topic, typed)).toBeNull());
+  it.each([
+    ["Sadhe chaar lakh kharcha hoga", "4.5 lakh kharcha hoga"], ["paune teen lakh lag jayega", "2.75 lakh lag jayega"], ["sawa lakh mera", "1.25 lakh mera"], ["dedh lakh tak", "1.5 lakh tak"], ["sadhe 5 hazaar", "5.5 hazaar"], ["sadhe lakh", "sadhe lakh"], ["aadha main dunga", "aadha main dunga"],
+  ])("writes “%s” in digits for the AI", (typed, digits) => expect(withDigits(typed)).toBe(digits));
   it("drops figures that are out of range or belong to another question", () => {
     expect(sane("share", { share: 140, years: 3, income: 50_000 })).toEqual({ years: 3 });
     expect(sane("cost", { low: 25_00_000, high: 20_00_000 })).toEqual({ low: 20_00_000, high: 25_00_000 });
