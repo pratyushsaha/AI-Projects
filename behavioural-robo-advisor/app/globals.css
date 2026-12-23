@@ -68,6 +68,15 @@ details p + p, details p + ul, details ul + p { margin-top: 12px; }
 .say { display: flex; gap: 10px; margin: 10px 0 8px; }
 .say input, .field input { flex: 1; min-width: 0; width: 100%; height: 50px; padding: 3px 16px 0; border: 1px solid #7d8c87; border-radius: 7px; background: #fff; }
 .typing p { margin: 6px 0 12px; }
+.loose { margin: 14px 0 6px; padding: 14px 18px; border: 2px solid var(--brand); border-radius: 10px; }
+.typing .nav { margin-top: 0; }
+button.own { display: block; width: fit-content; justify-self: start; padding: 8px 0 0; text-align: left; }
+.play .loose { color: var(--ink); }
+.play .loose .say input { color: var(--ink); }
+.play .loose .nav button:not(.primary) { color: var(--ink); background: #fff; border-color: #7d8c87; }
+.box.row > .own { width: 100%; }
+.box.row > .loose { flex-basis: 100%; }
+.chips span.on { align-self: center; font-weight: 600; }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .dots { display: flex; gap: 7px; }
 .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--edge); }

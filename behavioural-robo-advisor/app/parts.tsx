@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { evidenceFor, type Insight, type Moment } from "../lib/insights";
 import { clamp, roundTo, shortRupees } from "../lib/money";
-import { type Heard, type ReadTopic, unread } from "../lib/steps";
+import { type Figures, type FigureTopic, inWords } from "../lib/spoken";
+import { askedAs, type Heard, type ReadTopic, unread } from "../lib/steps";
 import type { Mix, Player } from "../lib/types";
 import type { Advisor, By } from "./use-advisor";
 
@@ -37,28 +38,71 @@ export function InsightCard({ insight, player, moment, by }: { insight: Insight;
   return <article className="insight"><h2>{insight.title}</h2><p>{insight.text}</p><details><summary>Why?</summary><ul>{why.map((e) => <li key={e.id}>{e.text}</li>)}</ul></details><Who by={by} /></article>;
 }
 
-/** Choices to tap, with a box for people whose answer is not there. */
-export function Choices({ topic, labels, picked, typed, advisor, onPick }: { topic: ReadTopic; labels: readonly string[]; picked: number | null; typed?: string; advisor: Advisor; onPick: (option: number | null, words?: { typed: string; heard: Heard }) => void }) {
-  const [open, setOpen] = useState(Boolean(typed));
+/** What was understood from typed words, in one line to confirm. `use` applies it, and is missing if nothing could be used. */
+export type Got = { line: string; use?: () => void; /** Nothing was read, so the line does not claim to have understood. */ unread?: boolean };
+/** A box for an answer in the player's own words. Nothing changes until they confirm what was understood. */
+export function Own({ hint, read, typed, open: first = Boolean(typed), label = "Type your own answer", yes = "Yes, that’s right", wide, onOpen }: { hint: string; read: (typed: string) => Promise<Got>; typed?: string; open?: boolean; label?: string; yes?: string; /** Looks like one more choice in a list. */ wide?: boolean; onOpen?: () => void }) {
+  const id = useId();
+  const [open, setOpen] = useState(first);
   const [text, setText] = useState(typed ?? "");
-  const [got, setGot] = useState<Heard | "waiting" | null>(null);
+  const [got, setGot] = useState<Got | "waiting" | null>(null);
+  const turn = useRef(0);
   const send = async () => {
     const words = text.trim();
     if (!words) return;
+    const mine = ++turn.current;
     setGot("waiting");
-    setGot((await advisor.read(topic, words)).value);
+    const found = await read(words);
+    if (mine === turn.current) setGot(found);
   };
+  const clear = () => { turn.current++; setGot(null); };
+  if (!open) return <button type="button" className={wide ? "option" : "link own"} onClick={() => { setOpen(true); onOpen?.(); }}>{label}</button>;
+  return (
+    <form className={wide ? "option on typing" : "typing loose"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <label htmlFor={id}>In your own words</label>
+      <div className="say"><input id={id} className="typed" autoFocus={!typed} autoComplete="off" maxLength={140} value={text} placeholder={hint} onChange={(e) => { setText(e.target.value); clear(); }} />{!got && <button className="primary" disabled={!text.trim()}>Send</button>}</div>
+      {!got && <small>English or Hinglish, however you’d say it.</small>}
+      {got === "waiting" && <Waiting>Reading your answer</Waiting>}
+      {got && got !== "waiting" && (
+        <div role="status"><p>{got.use && !got.unread && <b>We understood: </b>}{got.line}</p>
+          <div className="nav"><button type="button" onClick={() => { clear(); if (got.use) setText(""); }}>{got.use ? "Not right? Say it again" : "Say it another way"}</button>{got.use && <button type="button" className="primary" onClick={() => { got.use!(); if (!wide) { clear(); setText(""); setOpen(false); } }}>{yes}</button>}</div></div>
+      )}
+    </form>
+  );
+}
+
+const UNREAD = "We can’t read typed answers just now, so please use the choices here.";
+/** For questions with choices. The closest choice is named, so nothing is matched behind the player's back. */
+export function OwnChoice({ topic, hint, advisor, allowed, onPick, unclear, ...rest }: { topic: ReadTopic; hint?: string; advisor: Advisor; /** Choices on offer, if not all of them are. */ allowed?: (option: number) => boolean; onPick: (option: number | null, words: { typed: string; heard: Heard }) => void; /** What happens if nothing matches. Without it, the player is asked again. */ unclear?: string } & Omit<Parameters<typeof Own>[0], "read" | "hint">) {
+  const read = async (typed: string): Promise<Got> => {
+    const heard = (await advisor.read(topic, typed)).value;
+    const option = heard.option !== null && (allowed?.(heard.option) ?? true) ? heard.option : null;
+    const use = () => onPick(option, { typed, heard: { ...heard, option } });
+    const said = heard === unread ? "" : `${heard.heard.charAt(0).toUpperCase()}${heard.heard.slice(1).replace(/[.\s]+$/, "")}. `;
+    if (option !== null) { const label = askedAs(topic).options[option]; return { line: heard.heard === label ? `“${label}”.` : `${said}The closest choice is “${label}”.`, use }; }
+    if (unclear !== undefined) return { line: heard !== unread ? `${said}${unclear}` : unclear || unread.heard, use, unread: heard === unread };
+    return { line: heard === unread ? UNREAD : `${said}We couldn’t match that to a choice here. Could you put it another way, or tap the closest one?` };
+  };
+  return <Own {...rest} hint={hint ?? "Jo mann mein hai, likh do"} read={read} />;
+}
+/** For questions about amounts, shares and dates. */
+export function OwnFigures({ topic, hint, advisor, onUse, words = inWords, ...rest }: { topic: FigureTopic; hint: string; advisor: Advisor; onUse: (figures: Figures) => void; words?: (figures: Figures) => string } & Omit<Parameters<typeof Own>[0], "read" | "hint">) {
+  const read = async (typed: string): Promise<Got> => {
+    const found = await advisor.figures(topic, typed);
+    if (!found) return { line: topic === "month" ? "We can’t read that just now, so please change the figures here." : "We can’t read that just now. A plain figure works, such as “50%” or “2 lakh”, or use the controls here." };
+    if (!Object.keys(found).length) return { line: "We couldn’t find a figure we can use in that. A rough one is fine." };
+    return { line: `${words(found)}.`, use: () => onUse(found) };
+  };
+  return <Own {...rest} hint={hint} read={read} />;
+}
+
+/** Choices to tap, with a box for people whose answer is not there. */
+export function Choices({ topic, labels, picked, typed, hint, advisor, onPick, must }: { topic: ReadTopic; labels: readonly string[]; picked: number | null; typed?: string; hint?: string; advisor: Advisor; onPick: (option: number | null, words?: { typed: string; heard: Heard }) => void; /** The plan needs one of the choices. */ must?: boolean }) {
+  const [open, setOpen] = useState(Boolean(typed));
   return (
     <div className="choices">
       {labels.map((label, i) => <button key={label} className={picked === i && !open ? "option on" : "option"} onClick={() => onPick(i)}>{label}</button>)}
-      {!open ? <button className="option" onClick={() => setOpen(true)}>Something else</button> : (
-        <form className="option on typing" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <label htmlFor="typed">Something else</label>
-          <div className="say"><input id="typed" autoFocus maxLength={140} value={text} placeholder="Say it in your own words" onChange={(e) => { setText(e.target.value); setGot(null); }} />{!got && <button className="primary" disabled={!text.trim()}>Send</button>}</div>
-          {got === "waiting" && <Waiting>Reading your answer</Waiting>}
-          {got && got !== "waiting" && <div role="status"><p><b>We understood:</b> {got.heard}{got.option === null && got !== unread && !topic.startsWith("prompt") && " We’ll leave this one out of your plan."}</p><div className="nav"><button type="button" onClick={() => { setGot(null); setText(""); }}>Not right? Say it again</button><button type="button" className="primary" onClick={() => onPick(got.option, { typed: text.trim(), heard: got })}>Yes, go on</button></div></div>}
-        </form>
-      )}
+      <OwnChoice wide topic={topic} hint={hint} typed={typed} advisor={advisor} yes="Yes, go on" onOpen={() => setOpen(true)} onPick={onPick} allowed={(i) => i < labels.length} unclear={must ? undefined : topic.startsWith("prompt") ? "" : "We’ll leave this one out of your plan."} />
     </div>
   );
 }

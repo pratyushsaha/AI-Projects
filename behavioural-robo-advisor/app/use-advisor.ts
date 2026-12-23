@@ -2,7 +2,8 @@
 
 import { useMemo, useRef } from "react";
 import { type Insight, type Moment, plainInsights } from "../lib/insights";
-import { type Heard, type Idea, plainIdeas, plainText, type ReadTopic, type Reply, type TextInput, unread } from "../lib/steps";
+import { type Figures, type FigureTopic, plainFigures } from "../lib/spoken";
+import { askedAs, type Heard, type Idea, plainIdeas, plainText, type ReadTopic, type Reply, sameAsLabel, type TextInput, unread, type Wish } from "../lib/steps";
 import type { Player } from "../lib/types";
 
 type Answer = { live: boolean; playId?: string; data?: unknown };
@@ -35,7 +36,13 @@ export function useAdvisor() {
     return {
       start,
       reset: () => { play.current = null; kept.current.clear(); },
-      read: (topic: ReadTopic, typed: string) => ask<Heard>({ step: "read", topic, typed }, () => unread),
+      read: async (topic: ReadTopic, typed: string): Promise<By<Heard>> => {
+        const same = sameAsLabel(topic, typed);
+        return same === null ? ask<Heard>({ step: "read", topic, typed }, () => unread) : { value: { option: same, heard: askedAs(topic).options[same], back: "Got it." }, by: "Code" };
+      },
+      /** Null if nothing could read it. Empty if it was read and held no usable figure. */
+      figures: async (topic: FigureTopic, typed: string): Promise<Figures | null> => plainFigures(topic, typed) ?? (await ask<Figures | null>({ step: "figures", topic, typed }, () => null)).value,
+      wish: async (typed: string): Promise<Wish | null> => (await ask<Wish | null>({ step: "wish", typed }, () => null)).value,
       ideas: (player: Player, replies: Reply[]) => ask<Idea[]>({ step: "goals", player, replies }, () => plainIdeas(player, replies)),
       notice: (player: Player, moment: Moment) => ask<Insight[]>({ step: "insight", player, moment }, () => plainInsights(player, moment)),
       write: (input: TextInput) => ask<string>(input, () => plainText(input)),

@@ -4,13 +4,15 @@ import { useState } from "react";
 import { guessMoney, moneyOf, PART_NAME, spendingOf, stepFor } from "../../lib/household";
 import { clamp, roundTo, rupees } from "../../lib/money";
 import { type Money, PARTS, type Player } from "../../lib/types";
-import { Amount, fromSlide, Nav, Title, toSlide } from "../parts";
+import type { Figures } from "../../lib/spoken";
+import { Amount, fromSlide, Nav, OwnFigures, Title, toSlide } from "../parts";
+import type { Advisor } from "../use-advisor";
 
 const LEAST = 10_000;
 const MOST = 10_00_000;
 
 /** The guessed month. Everything can be changed, and it always adds up. */
-export default function Month({ player, onDone, onBack }: { player: Player; onDone: (money: Money) => void; onBack: () => void }) {
+export default function Month({ player, advisor, onDone, onBack }: { player: Player; advisor: Advisor; onDone: (money: Money) => void; onBack: () => void }) {
   const [money, setMoney] = useState(() => moneyOf(player));
   // Once someone corrects a part of the split, a new income leaves their figures alone.
   const [edited, setEdited] = useState(player.money !== null);
@@ -23,11 +25,19 @@ export default function Month({ player, onDone, onBack }: { player: Player; onDo
     setEdited(true);
     setMoney({ ...money, parts: { ...money.parts, [part]: clamp(roundTo(money.parts[part] + by, step), 0, 10_00_00_000) } });
   };
+  /** Typed figures replace only what was mentioned. */
+  const say = ({ income, savings, ...said }: Figures) => {
+    const base = income === undefined ? money : edited ? { ...money, income } : guessMoney(player.answers, income);
+    const parts = Object.fromEntries(PARTS.map((p) => [p, said[p] ?? base.parts[p]])) as Money["parts"];
+    if (savings !== undefined || PARTS.some((p) => said[p] !== undefined)) setEdited(true);
+    setMoney({ ...base, parts, savings: savings ?? base.savings });
+  };
   return (
     <section className="page month">
       <div>
         <Title>Is this close to your month?</Title>
         <p className="soft">We guessed from our chat. Change anything that looks wrong.</p>
+        <OwnFigures topic="month" label="Or tell us about your month in your own words" hint="60k salary, 15k rent, 2 lakh saved" advisor={advisor} onUse={say} />
         <div className="box">
           <label className="h2" htmlFor="income">Money coming in each month</label>
           <Amount id="income" value={money.income} onChange={setIncome} />

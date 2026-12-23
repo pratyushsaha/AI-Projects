@@ -6,7 +6,8 @@ import { clamp, rupees, shortRupees } from "../../lib/money";
 import { assess } from "../../lib/profile";
 import { isUneven } from "../../lib/household";
 import type { EventId, Player } from "../../lib/types";
-import { Legend, MixBar, Nav, Title } from "../parts";
+import { Choices, Legend, MixBar, Nav, Title } from "../parts";
+import type { Advisor } from "../use-advisor";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 function story(f: Frame, player: Player): { title: string; text: string } {
@@ -23,7 +24,7 @@ function story(f: Frame, player: Player): { title: string; text: string } {
 const moved = (f: Frame) => f.after !== null && Math.abs(mixOf(f.after.holding).equity - mixOf(f.before.holding).equity) + Math.abs(mixOf(f.after.holding).debt - mixOf(f.before.holding).debt) > 0;
 
 /** Two years with the portfolio. Each choice changes the money, and the mix answers. */
-export default function LifeStage({ player, onChange, onNext, onBack }: { player: Player; onChange: (change: Partial<Player>) => void; onNext: () => void; onBack: () => void }) {
+export default function LifeStage({ player, advisor, onChange, onNext, onBack }: { player: Player; advisor: Advisor; onChange: (change: Partial<Player>) => void; onNext: () => void; onBack: () => void }) {
   const run = useMemo(() => live(player), [player]);
   // How many events the player has seen through to the end.
   const [seen, setSeen] = useState(() => run.frames.filter((f) => f.after).length);
@@ -46,7 +47,7 @@ export default function LifeStage({ player, onChange, onNext, onBack }: { player
               {frame.after ? (
                 <><ul className="moves">{frame.moves.map((m) => <li key={m}>{m}.</li>)}</ul>{moved(frame) && <div className="shift"><small>Before</small><MixBar mix={mixOf(frame.before.holding)} label="Before" /><small>After</small><MixBar mix={mixOf(frame.after.holding)} label="After" /></div>}<Nav onNext={() => setSeen(seen + 1)} next="Carry on" /></>
               ) : (
-                <><p className="lead">{story(frame, player).text}</p><div className="choices">{choicesFor(player, frame.id).map((c) => <button key={c.value} className="option" onClick={() => pick(frame.id, c.value)}>{c.label}</button>)}</div>{seen === 0 && <div className="foot"><button className="link" onClick={onBack}>Back to my portfolio</button></div>}</>
+                <><p className="lead">{story(frame, player).text}</p><Choices must topic={`life_${frame.id}`} labels={choicesFor(player, frame.id).map((c) => c.label)} picked={null} advisor={advisor} onPick={(option) => pick(frame.id, choicesFor(player, frame.id)[option!].value)} />{seen === 0 && <div className="foot"><button className="link" onClick={onBack}>Back to my portfolio</button></div>}</>
               )}
             </article>
           ) : (

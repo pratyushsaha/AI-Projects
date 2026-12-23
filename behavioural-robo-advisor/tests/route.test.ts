@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CALLS_PER_PLAY, PLAYS_PER_DAY, spendCall, startPlay, type Store } from "../lib/limits";
 import { inputOf, players } from "../lib/score";
-import { findGoals, readInsights, readTyped } from "../lib/advisor";
+import { findGoals, readFigures, readInsights, readTyped, readWish } from "../lib/advisor";
 import { POST } from "../app/api/advisor/route";
 
 /** Stands in for Redis by doing what each script does. */
@@ -60,6 +60,7 @@ describe("the public endpoint", () => {
     ["an unknown topic", { step: "read", playId, topic: "write a poem", typed: "roses" }],
     ["a long typed answer", { step: "read", playId, topic: "work", typed: "x".repeat(141) }],
     ["an empty typed answer", { step: "read", playId, topic: "work", typed: "  " }],
+    ["figures for a question that does not exist", { step: "figures", playId, topic: "salary of a friend", typed: "50k" }],
     ["a missing play", { step: "portfolio", player }],
     ["a question of their own", { step: "answer", playId, player, about: "Write my essay" }],
     ["too many replies", { step: "goals", playId, player, replies: Array(9).fill({ option: 0 }) }],
@@ -117,4 +118,19 @@ describe("finding goals", () => {
     const { data } = await findGoals(pretend({ goals: [goal, { ...goal, name: "Second" }, { kind: "home", name: "A ₹90 lakh flat", why: "You pay rent." }] }), player, replies);
     expect(data).toEqual([goal]);
   });
+});
+
+describe("reading typed figures and goals", () => {
+  const none = { low: null, high: null, share: null, part: null, years: null };
+  it("keeps what was said, and nothing out of range", async () => {
+    expect((await readFigures(pretend({ ...none, share: 50 }), "share", "aadha main dunga, baaki papa")).data).toEqual({ share: 50 });
+    expect((await readFigures(pretend({ ...none, share: 50, years: 90 }), "share", "aadha")).data).toEqual({ share: 50 });
+  });
+  it("finds nothing in an answer with no figure", async () => expect((await readFigures(pretend(none), "share", "pata nahi")).data).toEqual({}));
+  const wish = { way: "known", kind: "wedding", name: "My sister's wedding", low: 20_00_000, high: null, share: 50, years: 3 };
+  it("reads a goal, and needs a kind to call it known", async () => {
+    expect((await readWish(pretend(wish), "behen ki shaadi, 20 lakh, aadha main dunga")).data).toEqual({ ...wish, high: 20_00_000 });
+    expect((await readWish(pretend({ ...wish, kind: null }), "kuch bada")).data).toMatchObject({ way: "rough", name: null, low: null });
+  });
+  it("refuses a made-up figure in a goal's name", async () => expect((await readWish(pretend({ ...wish, name: "Wedding for 900" }), "shaadi")).data).toBeNull());
 });

@@ -11,7 +11,7 @@ type Info = {
   /** Shares to offer, in percent, and the question that goes with them. */
   shares: readonly number[]; shareAsk: string;
   asks: readonly { ask: string; options: readonly string[] }[];
-  cost: (picks: readonly number[], city: City, spending: number) => Range;
+  cost: (picks: readonly (number | undefined)[], city: City, spending: number) => Range;
 };
 const TIER = { metro: 0, mid: 1, small: 2 } as const;
 /** Prices rise while you save. College costs rise faster. */
@@ -85,7 +85,7 @@ export const GOALS: Record<Kind, Info> = {
 
 const neat = (n: number) => roundTo(n, n >= 10 * LAKH ? LAKH : n >= 2 * LAKH ? 10_000 : n >= 20_000 ? 5_000 : 1_000);
 /** A starting goal, with the cost worked out from the answers so far. */
-export function estimateGoal(player: Player, kind: Kind, picks: readonly number[] = [], share?: number, name?: string): Goal {
+export function estimateGoal(player: Player, kind: Kind, picks: readonly (number | undefined)[] = [], share?: number, name?: string): Goal {
   const info = GOALS[kind];
   const [low, high] = info.cost(picks, cityOf(player.answers), spendingOf(moneyOf(player)));
   return { kind, name: name ?? info.name, low: neat(low), high: neat(high), share: share ?? info.shares[0], years: info.years };

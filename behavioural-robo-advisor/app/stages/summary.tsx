@@ -9,7 +9,7 @@ import { assess, moneyStyle, oddsFor, oddsText, thisMonth } from "../../lib/prof
 import { signalsFor } from "../../lib/signals";
 import { ABOUT, type About, moreTime, workedOut } from "../../lib/steps";
 import type { Player } from "../../lib/types";
-import { InsightCard, PARTS_OF_MIX, Title, useReply, Waiting, Who } from "../parts";
+import { InsightCard, OwnChoice, PARTS_OF_MIX, Title, useReply, Waiting, Who } from "../parts";
 import type { Advisor, By } from "../use-advisor";
 import { Donut } from "./portfolio";
 import { thisYear } from "./goals";
@@ -76,6 +76,7 @@ function Ask({ player, advisor }: { player: Player; advisor: Advisor }) {
   const got = open && answers[open];
   return (
     <div className="box qa"><h2>Ask about your plan</h2><div className="chips">{(Object.keys(ABOUT) as About[]).map((k) => <button key={k} className={open === k ? "on" : ""} aria-pressed={open === k} onClick={() => ask(k)}>{ABOUT[k](player)}</button>)}</div>
+      <OwnChoice topic="ask" label="Type your own question" hint="Is mahine kya karun?" advisor={advisor} yes="Yes, tell me" onPick={(option) => ask((Object.keys(ABOUT) as About[])[option!])} />
       {open && <div role="status">{got ? <><p className="lead">{got.value}</p><Who by={got.by} /></> : <Waiting />}</div>}</div>
   );
 }
