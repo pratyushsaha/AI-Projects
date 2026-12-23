@@ -256,7 +256,7 @@ describe("answers in the player's own words", () => {
   const read = (topic: FigureTopic, typed: string) => plainFigures(topic, typed, 2026);
   it.each<[FigureTopic, string, Figures]>([
     ["share", "aadha", { share: 50 }], ["share", "Aadha main dunga", { share: 50 }], ["share", "25%", { share: 25 }], ["share", "poora", { share: 100 }], ["share", "5 lakh", { part: 5_00_000 }],
-    ["cost", "20 se 25 lakh", { low: 20_00_000, high: 25_00_000 }], ["cost", "₹20-25 lakh", { low: 20_00_000, high: 25_00_000 }], ["cost", "dedh lakh", { low: 1_50_000, high: 1_50_000 }], ["cost", "sadhe teen lakh", { low: 3_50_000, high: 3_50_000 }], ["cost", "around 2,50,000", { low: 2_50_000, high: 2_50_000 }],
+    ["cost", "20 se 25 lakh", { low: 20_00_000, high: 25_00_000 }], ["cost", "₹20-25 lakh", { low: 20_00_000, high: 25_00_000 }], ["cost", "dedh lakh", { low: 1_50_000, high: 1_50_000 }], ["cost", "sadhe teen lakh", { low: 3_50_000, high: 3_50_000 }], ["cost", "sawa do lakh", { low: 2_25_000, high: 2_25_000 }], ["cost", "sawa lakh", { low: 1_25_000, high: 1_25_000 }], ["cost", "paune do lakh", { low: 1_75_000, high: 1_75_000 }], ["cost", "around 2,50,000", { low: 2_50_000, high: 2_50_000 }],
     ["safety", "4 mahine", { months: 4 }], ["safety", "1 saal", { months: 12 }], ["safety", "aadha saal", { months: 6 }],
     ["years", "2030", { years: 4 }], ["years", "teen saal", { years: 3 }], ["years", "18 months", { years: 2 }],
     ["grow_monthly", "5k", { monthly: 5_000 }], ["grow_monthly", "aadha", { monthly_share: 50 }], ["boxes", "bas 30", { boxes: 30 }], ["stake", "3 hazaar", { stake: 3_000 }], ["stake", "sab", { stake_share: 100 }],
