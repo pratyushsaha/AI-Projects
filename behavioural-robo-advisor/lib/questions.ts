@@ -131,15 +131,10 @@ export const YOU: Topic[] = ["phone", "place", "month_end", "who_calls"];
 export const POOL: Topic[] = ["extra_money", "fall_before_goal", "experience", "deadline"];
 export const PICKS = 2;
 
-/** The question about who pays, for goals that others or a loan often share. */
-export const paysTopic = (which: "short" | "long", choice: number | undefined): Topic | undefined => followUps(which, choice).find((t) => t === "wedding_share" || t.endsWith("_money"));
-
-/** What someone has already said about a goal's cost: their own part, or only the full price. */
-export type Known = "part" | "price" | undefined;
-/** Every question in order, for the answers so far. Follow-ups depend on the goals, and `known` drops the ones that an amount in their own words has already answered. */
-export function pathFor(answers: readonly { topic: Topic; option: number }[], picked: readonly Topic[], known: { short?: Known; long?: Known } = {}): { you: Topic[]; short: Topic[]; long: Topic[]; instincts: Topic[] } {
+/** Every question in order, for the answers so far. Follow-ups depend on the goals. */
+export function pathFor(answers: readonly { topic: Topic; option: number }[], picked: readonly Topic[]): { you: Topic[]; short: Topic[]; long: Topic[]; instincts: Topic[] } {
   const answered = (topic: Topic) => answers.find((a) => a.topic === topic)?.option;
-  const follow = (which: "short" | "long") => followUps(which, answered(`${which}_goal`)).filter((t) => !known[which] || answered(t) !== undefined || (known[which] === "price" && t === paysTopic(which, answered(`${which}_goal`))));
+  const follow = (which: "short" | "long") => followUps(which, answered(`${which}_goal`));
   return {
     you: YOU,
     short: ["short_goal", ...follow("short")],

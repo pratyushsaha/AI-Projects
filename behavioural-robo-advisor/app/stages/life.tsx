@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { duration, rupees } from "../../lib/money";
+import { rupees } from "../../lib/money";
 import { assess, questionnaireOnly } from "../../lib/profile";
 import { EVENTS, type Month, MONTHS, simulate } from "../../lib/simulate";
 import { habitsAfter, splitSpending } from "../../lib/spending";
@@ -74,7 +74,7 @@ export default function Life({ player, onDecide, log, onDone }: { player: Player
 
         {started ? (
           <>
-            <Bar name={goals.short.name} value={now.short} target={goals.short.target} due={shown >= goals.short.months ? "already used" : `in ${duration(goals.short.months)}`} />
+            <Bar name={goals.short.name} value={now.short} target={goals.short.target} due={shown >= goals.short.months ? "used in year " + goals.short.months / 12 : `in ${goals.short.months / 12} years`} />
             <Bar name={goals.long.name} value={now.long} target={goals.long.target} due="in 10 years" />
             <dl className="figures">
               <div><dt>In savings</dt><dd>{rupees(now.cash)}</dd></div>
@@ -87,7 +87,7 @@ export default function Life({ player, onDecide, log, onDone }: { player: Player
             <MonthBar income={household.income} spending={household.expenses} loans={household.emi} />
             <dl className="figures">
               <div><dt>Already saved, separate from the month above</dt><dd>{rupees(household.savings)}</dd></div>
-              <div><dt>{goals.short.name}, in {duration(goals.short.months)}</dt><dd>{rupees(goals.short.target)}</dd></div>
+              <div><dt>{goals.short.name}, in {goals.short.months / 12} years</dt><dd>{rupees(goals.short.target)}</dd></div>
               <div><dt>{goals.long.name}, in 10 years</dt><dd>{rupees(goals.long.target)}</dd></div>
             </dl>
             <p>These are estimates from your answers. You start with the mix a questionnaire alone would give you: <b>{strategy.long.equity}% equity, {strategy.long.debt}% debt, {strategy.long.gold}% gold</b>. The game stops six times for you to decide.</p>

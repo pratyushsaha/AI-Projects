@@ -1,22 +1,20 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { Redis } from "@upstash/redis";
 import { z } from "zod";
-import { askAdvisor, readGoal } from "../../../lib/advisor";
+import { askAdvisor, readInsights } from "../../../lib/advisor";
 import { spendCall, startPlay, type Store } from "../../../lib/limits";
-import { MOST_WORDS } from "../../../lib/listen";
 import { allowedTopics } from "../../../lib/questions";
 import { PlayerSchema } from "../../../lib/types";
 
 export const maxDuration = 30;
 
 const playId = z.uuid();
-const words = z.string().trim().min(3).max(MOST_WORDS);
 const Body = z.discriminatedUnion("step", [
   z.strictObject({ step: z.literal("start") }),
-  z.strictObject({ step: z.enum(["question", "mismatch", "explain"]), playId, player: PlayerSchema }),
+  z.strictObject({ step: z.enum(["question", "mismatch", "explain", "portfolio"]), playId, player: PlayerSchema }),
   z.strictObject({ step: z.literal("pushback"), playId, player: PlayerSchema, ask: z.enum(["all_equity", "ignore_game", "sooner", "less_risk"]) }),
-  z.strictObject({ step: z.literal("reply"), playId, player: PlayerSchema, text: words }),
-  z.strictObject({ step: z.literal("goal"), playId, which: z.enum(["short", "long"]), text: words }),
+  z.strictObject({ step: z.literal("answer"), playId, player: PlayerSchema, about: z.enum(["mix", "mattered", "this_month"]) }),
+  z.strictObject({ step: z.literal("insight"), playId, player: PlayerSchema, moment: z.enum(["month", "goals", "you"]) }),
 ]);
 
 const has = (...names: string[]) => names.some((n) => process.env[n]);
@@ -45,16 +43,16 @@ export async function POST(request: Request) {
       return id ? Response.json({ live: true, playId: id }) : off("Today's live AI plays are used up");
     }
     if (!(await spendCall(store, body.playId))) return off("This play has used its AI replies");
-    const client = new Anthropic({ timeout: 12_000, maxRetries: 0 });
-    if (body.step === "goal") {
-      const { proposal, heard, problem } = await readGoal(client, body.which, body.text);
-      return Response.json(proposal ? { live: true, heard } : { live: true, rejected: problem });
+    const client = new Anthropic({ timeout: 9_000, maxRetries: 1 });
+    if (body.step === "insight") {
+      const { insights, dropped } = await readInsights(client, body.player, body.moment);
+      return Response.json({ live: true, insights, rejected: dropped[0] });
     }
     const { reply } = await askAdvisor(client, body);
     if (!reply.ok) return Response.json({ live: true, rejected: reply.reason });
-    return Response.json({ live: true, output: { text: reply.text, why: reply.why, topic: reply.topic, kind: reply.kind } });
+    return Response.json({ live: true, output: { text: reply.text, why: reply.why, topic: reply.topic } });
   } catch (error) {
-    // Never log the visitor's choices or words, only what went wrong.
+    // Never log the visitor's choices, only what went wrong.
     console.error("advisor failed:", error instanceof Error ? error.name : "unknown error");
     return off("The AI could not be reached");
   }

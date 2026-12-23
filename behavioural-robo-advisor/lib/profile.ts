@@ -2,7 +2,7 @@
 import { nervesState, patienceState } from "./experiments";
 import { answerTo, type Goal, type Household, LOAN_RATE, makeGoals, makeHousehold } from "./household";
 import type { Estimate } from "./goals";
-import { clamp, duration, roundTo, rupees } from "./money";
+import { clamp, roundTo, rupees } from "./money";
 import { chances, expected, mixForScore } from "./portfolio";
 import { signalsFor, UNEVEN } from "./signals";
 import { couldCut, habitsAfter, splitSpending } from "./spending";
@@ -60,6 +60,25 @@ export function questionnaireOnly(player: Player): Strategy {
   return { long: mix, short: mix, emergencyMonths: 0, shortShare: shortShare(household, makeGoals(household, player).short), bonusToLoan: 0 };
 }
 
+export type Split = { savings: number; near: number } & Mix;
+/** Where this month's leftover money goes, in rupees, following the same order as the ten-year plan. `now` is null once the emergency fund is full. */
+export function monthlySplit(player: Player, mix: Mix): { spare: number; now: Split | null; later: Split } {
+  const a = assess(player);
+  const spare = Math.max(0, a.afford.spare);
+  const hundred = (n: number) => roundTo(n, 100);
+  // With one month saved, half goes to the goal that is due soon. Before that, everything goes to savings.
+  const oneMonth = a.household.expenses + a.household.emi;
+  const nearNow = a.household.savings > oneMonth ? hundred(spare / 2) : 0;
+  const near = hundred(spare * a.strategy.shortShare);
+  const long = spare - near;
+  const [equity, gold] = [hundred((long * mix.equity) / 100), hundred((long * mix.gold) / 100)];
+  return {
+    spare,
+    now: a.emergencyGap > 0 ? { savings: spare - nearNow, near: nearNow, equity: 0, debt: 0, gold: 0 } : null,
+    later: { savings: 0, near, equity, gold, debt: long - equity - gold },
+  };
+}
+
 export type PushBack = "all_equity" | "ignore_game" | "sooner" | "less_risk";
 export const PUSH_BACKS: Record<PushBack, string> = {
   all_equity: "I want 100% equity",
@@ -105,7 +124,7 @@ export function assess(player: Player) {
   if (uneven) rules.push({ id: "uneven_income", text: `The simulated phone data shows income moving about ${signals.unevenness}% from month to month, so the emergency fund is 6 months and not 3.` });
   if (afford.score < willing) rules.push({ id: "afford_cap", text: `Risk was lowered from ${willing} to ${afford.score}, because the household cannot absorb more loss than that.` });
   if (strategy.bonusToLoan) rules.push({ id: "loan_first", text: `The loan costs ${LOAN_RATE * 100}% a year, more than any mix here is expected to earn, so half of each bonus goes to it.` });
-  rules.push({ id: "short_goal_safe", text: `No equity for the ${goals.short.name.toLowerCase()}, because it is only ${duration(goals.short.months)} away.` });
+  rules.push({ id: "short_goal_safe", text: `No equity for the ${goals.short.name.toLowerCase()}, because it is only ${goals.short.months / 12} years away.` });
 
   return { household, goals, signals, uneven, said, did, afford, mismatch, willing, final, mix, strategy, emergencyMonths, emergencyTarget, emergencyGap, extraSavings, rules, binding: (afford.score < willing ? "afford" : did.score < said ? "did" : "said") as "afford" | "did" | "said" };
 }

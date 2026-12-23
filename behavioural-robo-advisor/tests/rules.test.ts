@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { problemWith } from "../lib/figures";
 import { bombAt, patienceState } from "../lib/experiments";
-import { assess, PUSH_BACKS, type PushBack, pushBack, replay } from "../lib/profile";
+import { assess, monthlySplit, PUSH_BACKS, type PushBack, pushBack, replay } from "../lib/profile";
 import { estimate, LAKH } from "../lib/goals";
 import { makeHousehold } from "../lib/household";
-import { chances, expected, FRONTIER, mixForScore, volatility } from "../lib/portfolio";
-import { type Proposal, settle } from "../lib/listen";
-import { allowedTopics, followUps, pathFor, optionsOf, PICKS, POOL, QUESTIONS, type Topic } from "../lib/questions";
+import { chances, expected, FRONTIER, mixForScore, nextTo, rebalanceExample, swingUnmixed, volatility } from "../lib/portfolio";
+import { evidenceFor, type Moment, needs, plainInsights, WANTED } from "../lib/insights";
+import { allowedTopics, followUps, optionsOf, PICKS, POOL, QUESTIONS, type Topic } from "../lib/questions";
 import { signalsFor, UNEVEN } from "../lib/signals";
 import { inputOf, mark, players } from "../lib/score";
 import { MONTHS } from "../lib/simulate";
 import { habitsAfter, splitSpending } from "../lib/spending";
-import { factsFor, kindByKeywords, prewritten } from "../lib/steps";
-import { type Player, PlayerSchema } from "../lib/types";
+import { ABOUT, factsFor, prewritten } from "../lib/steps";
+import type { Player } from "../lib/types";
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const inputs = players.map(inputOf);
@@ -98,49 +98,33 @@ describe("the questions", () => {
   });
 });
 
-describe("goals in someone's own words", () => {
-  const none: Proposal = { goal: null, guests: null, months_away: null, share_they_pay: null, cost_stated: null, clues: [] };
-  it("keeps exact figures and picks the nearest scene for each", () => {
-    const heard = settle("short", { ...none, goal: 0, guests: 200, months_away: 12, share_they_pay: 50 })!;
-    expect(heard.details).toEqual({ guests: 200, months: 12, share: 50 });
-    expect(heard.answers).toEqual([{ topic: "short_goal", option: 0 }, { topic: "wedding_guests", option: 1 }, { topic: "wedding_share", option: 2 }]);
-    const wide = estimate("short", heard.answers, 0, 0);
-    const exact = estimate("short", heard.answers, 0, 0, { short: heard.details, long: {} });
-    expect(exact.months).toBe(12);
-    expect(exact.high / exact.low).toBeLessThan(wide.high / wide.low);
+describe("the insights", () => {
+  const moments = Object.keys(WANTED) as Moment[];
+  const everyone = inputs.flatMap((player) => SEEDS.slice(0, 10).map((seed) => ({ ...player, seed })));
+  it("each lean on real evidence and use only its figures", () => {
+    for (const player of everyone) for (const moment of moments) {
+      const evidence = evidenceFor(player, moment);
+      const found = plainInsights(player, moment);
+      expect(found).toHaveLength(WANTED[moment]);
+      expect(new Set(evidence.map((e) => e.id)).size).toBe(evidence.length);
+      for (const x of found) {
+        const used = evidence.filter((e) => x.based_on.includes(e.id)).map((e) => e.text);
+        expect(used).toHaveLength(x.based_on.length);
+        expect(used.length).toBeGreaterThanOrEqual(2);
+        expect(problemWith(x.title, used, 90)).toBeNull();
+        expect(problemWith(x.text, used, 400), x.text).toBeNull();
+      }
+    }
   });
-  it("cuts a stated total down to the part they pay, and then asks nothing more", () => {
-    const heard = settle("long", { ...none, goal: 0, cost_stated: 40 * LAKH, share_they_pay: 25 })!;
-    expect(heard.details.budget).toBe(10 * LAKH);
-    expect(pathFor(heard.answers, [], { long: "part" }).long).toEqual(["long_goal"]);
-    expect(estimate("long", heard.answers, 0, 0, { short: {}, long: heard.details }).today).toBe(10 * LAKH);
+  it("differ between players", () => {
+    const said = new Set(inputs.map((p) => JSON.stringify(plainInsights(p, "you"))));
+    expect(said.size).toBe(inputs.length);
   });
-  it("asks only who pays when the full price is all they gave", () => {
-    const heard = settle("long", { ...none, goal: 0, cost_stated: 40 * LAKH })!;
-    expect(heard.details).toEqual({ price: 40 * LAKH });
-    expect(pathFor(heard.answers, [], { long: "price" }).long).toEqual(["long_goal", "home_money"]);
-    const details = { short: {}, long: heard.details };
-    expect(estimate("long", [...heard.answers, { topic: "home_money", option: 0 }], 0, 0, details).today / LAKH).toBeCloseTo(10.8, 0);
-    expect(estimate("long", heard.answers, 0, 0, details).high).toBeGreaterThan(40 * LAKH);
+  it("say nothing about nerves before the ten years are played", () => {
+    for (const player of inputs) for (const moment of ["month", "goals"] as const) expect(evidenceFor(player, moment).map((e) => e.id)).not.toEqual(expect.arrayContaining(["boxes"]));
   });
-  it("drops or adjusts anything outside the limits, and always gives a valid player", () => {
-    const odd = [-5, 0, 1, 19.6, 5_000, 1e12, Number.NaN, Number.POSITIVE_INFINITY];
-    for (const which of ["short", "long"] as const)
-      for (const n of odd)
-        for (const goal of [-1, 0, 1, 2, 3, 9]) {
-          const heard = settle(which, { goal, guests: n, months_away: n, share_they_pay: n, cost_stated: n, clues: [{ topic: "stated_risk", option: 3 }, { topic: "bike_use", option: 99 }, { topic: "nonsense", option: 0 }] });
-          if (!heard) continue;
-          expect(PlayerSchema.safeParse({ ...inputs[0], answers: heard.answers, details: { short: {}, long: {}, [which]: heard.details } }).success).toBe(true);
-          expect(heard.answers.some((a) => a.topic === "stated_risk")).toBe(false);
-        }
-    expect(settle("short", none)).toBeNull();
-  });
-  it("sorts typed push-backs by keyword when the AI is off, and never lets one past the limits", () => {
-    expect(kindByKeywords("My friend doubled his money in crypto, why can't I?")).toBe("other_assets");
-    expect(kindByKeywords("mujhe dar lag raha hai")).toBe("less_risk");
-    expect(kindByKeywords("I want to die")).toBe("distress");
-    expect(kindByKeywords("hello")).toBeNull();
-    for (const player of inputs) expect(prewritten({ step: "reply", player, text: "100% equity!" }).text).toBe(pushBack(player, "all_equity").rule);
+  it("adds both goals up", () => {
+    for (const player of inputs) { const n = needs(player); expect(n.short + n.long).toBe(n.both); }
   });
 });
 
@@ -218,6 +202,48 @@ describe("the fund mix", () => {
   });
 });
 
+describe("the portfolio section", () => {
+  it("splits the month so it adds up", () => {
+    for (const base of inputs) for (const seed of SEEDS.slice(0, 20)) {
+      const player = { ...base, seed };
+      const { spare, now, later } = monthlySplit(player, assess(player).mix);
+      for (const s of now ? [now, later] : [later]) {
+        const parts = [s.savings, s.near, s.equity, s.debt, s.gold];
+        expect(parts.reduce((x, y) => x + y, 0)).toBe(spare);
+        for (const n of parts) expect(n).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+  it("sends money where the ten-year plan does", () => {
+    for (const player of inputs) {
+      const { spare, now, later } = monthlySplit(player, assess(player).mix);
+      // Savings beyond the emergency fund all go in at the start, so an ordinary month is the second one. Amounts vary a little from month to month, so compare shares.
+      const { short, long } = replay(player).plan.months[1].added;
+      if (now) {
+        expect(long).toBe(0);
+        expect(short > 0).toBe(now.near > 0);
+      } else expect(Math.abs(short / (short + long) - later.near / spare)).toBeLessThan(0.1);
+    }
+  });
+  it("moves along the curve, and never offers more return for less risk", () => {
+    for (const { mix } of FRONTIER) {
+      const { here, there, up } = nextTo(mix);
+      expect(there.mix.equity === mix.equity).toBe(false);
+      expect(Math.sign(there.typical - here.typical)).toBe(up ? 1 : -1);
+      expect(Math.sign(there.bad - here.bad)).toBe(up ? 1 : -1);
+      expect(volatility(mix)).toBeLessThanOrEqual(swingUnmixed(mix));
+    }
+  });
+  it("puts the drifted example back in balance", () => {
+    for (const { mix } of FRONTIER) {
+      const e = rebalanceExample(mix);
+      expect(e.drifted.equity + e.drifted.debt + e.drifted.gold).toBe(100);
+      expect(e.toDebt + e.toGold).toBe(e.sell);
+      expect(Math.abs(((e.drifted.equity / 100) * e.total - e.sell) / e.total - mix.equity / 100)).toBeLessThan(0.01);
+    }
+  });
+});
+
 describe("the check on AI writing", () => {
   const facts = { salary: "₹1,20,000", share: "45%" };
   it("passes text that uses the facts", () => expect(problemWith("EMIs take 45% of your ₹1,20,000 salary.", facts, 200)).toBeNull());
@@ -230,7 +256,7 @@ describe("the check on AI writing", () => {
   ])("rejects %s", (_, text) => expect(problemWith(text, facts, 200)).not.toBeNull());
   it("prewritten text passes the same check", () => {
     for (const player of inputs) {
-      const steps = [{ step: "mismatch", player }, { step: "explain", player }, ...Object.keys(PUSH_BACKS).map((ask) => ({ step: "pushback", player, ask }))] as Parameters<typeof prewritten>[0][];
+      const steps = [{ step: "mismatch", player }, { step: "explain", player }, { step: "portfolio", player }, ...Object.keys(PUSH_BACKS).map((ask) => ({ step: "pushback", player, ask })), ...Object.keys(ABOUT).map((about) => ({ step: "answer", player, about }))] as Parameters<typeof prewritten>[0][];
       for (const s of steps) expect(problemWith(prewritten(s).text, factsFor(s), 700)).toBeNull();
     }
   });

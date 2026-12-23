@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bombPayout } from "../lib/experiments";
 import { rupees } from "../lib/money";
 import { assess, traceFor } from "../lib/profile";
-import { followUps, type Known, pathFor, paysTopic, PICKS, QUESTIONS, YOU, optionsOf, type Topic } from "../lib/questions";
-import type { Heard, Which } from "../lib/listen";
+import { followUps, pathFor, PICKS, QUESTIONS, YOU, optionsOf, type Topic } from "../lib/questions";
+import { evidenceFor, type Moment, quote } from "../lib/insights";
 import type { StepInput } from "../lib/steps";
 import type { Player, Trace } from "../lib/types";
 import Panel, { type Entry } from "./panel";
@@ -17,10 +17,11 @@ import Life from "./stages/life";
 import Nerves from "./stages/nerves";
 import Patience from "./stages/patience";
 import Result from "./stages/result";
-import { GoalWords } from "./stages/words";
-import { type Advice, useAdvisor } from "./use-advisor";
+import Insights, { Together } from "./stages/insights";
+import { type Advice, type Noticed, useAdvisor } from "./use-advisor";
 
-const PART: Record<StepInput["step"], string> = { question: "Instincts", mismatch: "Result", explain: "Plan", pushback: "Your push-back", reply: "Your push-back" };
+const PART: Record<StepInput["step"], string> = { question: "Instincts", mismatch: "Result", explain: "Plan", portfolio: "Your portfolio", pushback: "Your push-back", answer: "Your questions" };
+const MOMENT: Record<Moment, string> = { month: "Your world", goals: "Big goal", you: "What we noticed" };
 const EXPERIMENTS = ["boxes", "patience", "nerves"] as const;
 type Experiment = (typeof EXPERIMENTS)[number];
 type Picked = { topic: Topic; text: string; ai: boolean };
@@ -32,13 +33,11 @@ const SKY: Record<Chapter, Sky> = { "Your world": "morning", "Near goal": "eveni
 const REVEAL: Partial<Record<Chapter, string>> = { "Your world": "month", "Near goal": "short_cost", "Big goal": "long_cost", Instincts: "life" };
 const PAUSE = 650;
 
-const fresh = (seed: number): Player => ({ seed, boxes: 0, patience: [false, false, false, false, false], often: [0, 0, 0, 0, 0, 0], seldom: [0, 0], answers: [], nudges: { income: 0, short: 0, long: 0 }, details: { short: {}, long: {} }, decisions: {}, reason: null });
+const fresh = (seed: number): Player => ({ seed, boxes: 0, patience: [false, false, false, false, false], often: [0, 0, 0, 0, 0, 0], seldom: [0, 0], answers: [], nudges: { income: 0, short: 0, long: 0 }, decisions: {}, reason: null });
 
 /** Every page in order. Goals decide which follow-ups appear, so this is worked out again after each answer. */
-const cost = (d: { budget?: number; price?: number }): Known => (d.budget ? "part" : d.price ? "price" : undefined);
-const budgets = (d: Player["details"]) => ({ short: cost(d.short), long: cost(d.long) });
-function stepsFor({ answers, details }: Pick<Player, "answers" | "details">, picked: readonly Picked[]): Step[] {
-  const path = pathFor(answers, [], budgets(details));
+function stepsFor(answers: Player["answers"], picked: readonly Picked[]): Step[] {
+  const path = pathFor(answers, []);
   const ask = (chapter: Chapter) => (topic: Topic): Step => ({ id: topic, chapter, topic });
   return [
     ...path.you.map(ask("Your world")),
@@ -48,6 +47,7 @@ function stepsFor({ answers, details }: Pick<Player, "answers" | "details">, pic
     { id: "short_cost", chapter: "Near goal" },
     ...path.long.map(ask("Big goal")),
     { id: "long_cost", chapter: "Big goal" },
+    { id: "together", chapter: "Big goal" },
     ...EXPERIMENTS.map((id): Step => ({ id, chapter: "Instincts" })),
     ...path.instincts.map(ask("Instincts")),
     ...Array.from({ length: PICKS }, (_, i): Step => ({ id: `pick${i}`, chapter: "Instincts", topic: picked[i]?.topic })),
@@ -63,14 +63,13 @@ export default function Game() {
   const [picked, setPicked] = useState<Picked[]>([]);
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [preview, setPreview] = useState<number | null>(null);
-  /** What was understood from typed words, shown in the street before it is accepted. */
-  const [heard, setHeard] = useState<Heard | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [thinking, setThinking] = useState(false);
   const advisor = useAdvisor();
   const main = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const replies = useRef(new Map<string, Promise<Advice>>());
+  const insights = useRef(new Map<string, Promise<Noticed>>());
 
   // Going back and forth must not log the same step twice.
   const log = useCallback((part: string, entry: Trace, extra: { hold?: Chapter; key?: string } = {}) => setEntries((list) => {
@@ -92,8 +91,8 @@ export default function Game() {
         setThinking(false);
         const part = PART[input.step];
         if (advice.rejected) log(part, { by: "Rule", text: `Rejected the AI's reply because ${advice.rejected}.` });
-        else if (advice.reason) log("Live AI", { by: "Rule", text: `${advice.reason}, so you see prewritten text instead.` });
-        const what = { question: "Chose the next question", mismatch: "Asked about the mismatch", explain: "Explained the plan", pushback: "Answered you", reply: "Read your words and answered" }[input.step];
+        else if (advice.reason) log("Live AI", { by: "Rule", text: `${advice.reason}, so this was worked out from your numbers instead.` });
+        const what = { question: "Chose the next question", mismatch: "Asked about the mismatch", explain: "Explained the plan", portfolio: "Explained risk against return", pushback: "Answered you", answer: "Answered your question" }[input.step];
         log(part, { by: advice.by, text: `${what}. ${advice.why}` }, input.step === "question" ? { hold: "Instincts" } : {});
         return advice;
       })();
@@ -103,8 +102,28 @@ export default function Game() {
     [askLive, log],
   );
 
-  const { answers: given, details } = player;
-  const steps = useMemo(() => stepsFor({ answers: given, details }, picked), [given, details, picked]);
+  const noticeLive = advisor.notice;
+  const notice = useCallback((who: Player, moment: Moment) => {
+    // The same evidence gives the same insight.
+    const key = JSON.stringify([moment, evidenceFor(who, moment)]);
+    const known = insights.current.get(key);
+    if (known) return known;
+    const found = (async () => {
+      setThinking(true);
+      const noticed = await noticeLive(who, moment);
+      setThinking(false);
+      const part = MOMENT[moment];
+      if (noticed.rejected) log(part, { by: "Rule", text: `Rejected an AI insight because ${noticed.rejected}.` });
+      else if (noticed.reason) log("Live AI", { by: "Rule", text: `${noticed.reason}, so this was worked out from your numbers instead.` });
+      log(part, { by: noticed.by, text: `${noticed.by === "AI" ? "Joined up the evidence and wrote" : "Picked"}: ${noticed.insights.map((x) => `“${x.title}”`).join(", ")}.` });
+      return noticed;
+    })();
+    insights.current.set(key, found);
+    return found;
+  }, [noticeLive, log]);
+
+  const { answers: given } = player;
+  const steps = useMemo(() => stepsFor(given, picked), [given, picked]);
   const answered = (topic?: Topic) => topic !== undefined && player.answers.some((a) => a.topic === topic);
   const done = (step: Step) => (step.id === "life" ? Object.keys(player.decisions).length === 6 : step.topic || step.id.startsWith("pick") ? answered(step.topic) : seen.has(step.id));
   const firstOpen = steps.findIndex((s) => !done(s));
@@ -115,7 +134,6 @@ export default function Game() {
   const show = useCallback((id: string | null, how: "push" | "replace" | "none" = "push") => {
     clearTimeout(timer.current);
     setPreview(null);
-    setHeard(null);
     setAt(id);
     if (how === "push") window.history.pushState({ at: id }, "");
     if (how === "replace") window.history.replaceState({ at: id }, "");
@@ -160,59 +178,34 @@ export default function Game() {
     const seed = Number.isInteger(asked) && asked > 0 && asked < 4294967296 ? asked : crypto.getRandomValues(new Uint32Array(1))[0];
     advisor.reset();
     replies.current.clear();
+    insights.current.clear();
     setEntries([]);
     setPicked([]);
     setSeen(new Set());
     setPlayer(fresh(seed));
     show("phone");
   };
-  const { listen } = advisor;
-  const hear = async (which: Which, text: string) => {
-    setThinking(true);
-    const result = await listen(which, text);
-    setThinking(false);
-    if (result.rejected) log("Live AI", { by: "Rule", text: `Rejected the AI's reading because ${result.rejected}.` });
-    else if (result.reason) log("Live AI", { by: "Rule", text: `${result.reason}, so you see prewritten text instead.` });
-    return result;
-  };
   const update = (change: Partial<Player>) => setPlayer((p) => ({ ...p, ...change }));
 
   const answer = (topic: Topic, option: number) => {
     const same = player.answers.some((a) => a.topic === topic && a.option === option);
     let answers = player.answers;
-    let details = player.details;
     if (!same) {
       const changed = player.answers.map((a) => (a.topic === topic ? { topic, option } : a));
       if (!answered(topic)) changed.push({ topic, option });
       // Changing a goal removes the follow-ups to the old one.
-      details = without(player.details, topic);
-      const path = pathFor(changed, picked.map((p) => p.topic), budgets(details));
+      const path = pathFor(changed, picked.map((p) => p.topic));
       const valid = new Set(Object.values(path).flat());
       answers = changed.filter((a) => valid.has(a.topic));
       const goal = topic === "short_goal" ? "short" : topic === "long_goal" ? "long" : null;
       // A new answer means a different life, so the ten years start again.
-      update({ answers, details, decisions: {}, reason: null, ...(goal ? { nudges: { ...player.nudges, [goal]: 0 } } : {}) });
-      log(step.chapter, { by: "Code", text: `Read “${optionsOf(topic)[option].label}” as a clue about ${QUESTIONS[topic].about.replace(/\bthey\b|\bthem\b/g, "you").replace(/\btheir\b/g, "your")}: ${optionsOf(topic)[option].reads ?? "one part of your risk score"}.` }, { hold: chapterOf(topic), key: topic });
+      update({ answers, decisions: {}, reason: null, ...(goal ? { nudges: { ...player.nudges, [goal]: 0 } } : {}) });
+      log(step.chapter, { by: "Code", text: `Read ${quote(optionsOf(topic)[option].label)} as a clue about ${QUESTIONS[topic].about.replace(/\bthey\b|\bthem\b/g, "you").replace(/\btheir\b/g, "your")}: ${optionsOf(topic)[option].reads ?? "one part of your risk score"}.` }, { hold: chapterOf(topic), key: topic });
     }
-    const list = stepsFor({ answers, details }, picked);
-    const after = list.slice(list.findIndex((s) => s.id === at) + 1);
-    // A first answer skips anything already said in their own words. A changed one goes page by page.
-    const next = answered(topic) ? after[0] : after.find((s) => !(s.topic && answers.some((a) => a.topic === s.topic)))!;
+    const list = stepsFor(answers, picked);
+    const next = list[list.findIndex((s) => s.id === at) + 1];
     clearTimeout(timer.current);
     timer.current = setTimeout(() => show(next.id), PAUSE);
-  };
-  /** Uses what was understood from the visitor's own words, then goes to the first thing they did not say. */
-  const useHeard = (which: Which, heard: Heard, by: "AI" | "Code") => {
-    const old = new Set(pathFor(player.answers, [])[which]);
-    const answers = [...player.answers.filter((a) => !old.has(a.topic)), ...heard.answers];
-    const details = { ...player.details, [which]: heard.details };
-    update({ answers, details, nudges: { ...player.nudges, [which]: 0 }, decisions: {}, reason: null });
-    const part = which === "short" ? "Near goal" : "Big goal";
-    log(part, { by, text: `Read your own words as: ${heard.read.join(", ")}.` }, { key: `${which}_words` });
-    const list = stepsFor({ answers, details }, picked);
-    const next = list.find((s) => s.chapter === part && !(s.topic && answers.some((a) => a.topic === s.topic)))!;
-    setHeard(null);
-    show(next.id);
   };
   const finish = (id: string) => {
     setSeen((s) => new Set(s).add(id));
@@ -221,21 +214,15 @@ export default function Game() {
   const experiment = (id: Experiment, change: Partial<Player>) => {
     update(change);
     log("Experiments", traceFor({ ...player, ...change })[id], { hold: "Instincts" });
-    if (id === "boxes") void advisor.start();
     finish(id);
   };
 
   // Hovering an option shows it in the street, and in the estimate, before it is chosen.
   const shown = useMemo(() => {
-    if (heard) {
-      const said = new Set(heard.answers.map((a) => a.topic));
-      return [...player.answers.filter((a) => !said.has(a.topic)), ...heard.answers];
-    }
     if (preview === null || !step?.topic) return player.answers;
     return [...player.answers.filter((a) => a.topic !== step.topic), { topic: step.topic, option: preview }];
-  }, [heard, preview, step?.topic, player.answers]);
-  const which: Which | null = step?.topic === "short_goal" ? "short" : step?.topic === "long_goal" ? "long" : null;
-  const world = useMemo(() => assess({ ...player, answers: shown, details: heard && which ? { ...player.details, [which]: heard.details } : preview !== null && step?.topic ? without(player.details, step.topic) : player.details }), [player, shown, heard, which, preview, step?.topic]);
+  }, [preview, step?.topic, player.answers]);
+  const world = useMemo(() => assess({ ...player, answers: shown }), [player, shown]);
 
   if (!step) {
     return (
@@ -249,10 +236,10 @@ export default function Game() {
             <button className="primary" onClick={start}>Start building</button>
             {player.answers.length > 0 && <button onClick={() => show(steps[reach].id)}>Carry on where I was</button>}
           </div>
-          <p className="note">About 8 minutes. No sign-up. Typing is optional, and no question asks for your salary.</p>
+          <p className="note">About 8 minutes. No typing, no sign-up, and no question asks for your salary.</p>
           <details>
             <summary>What happens to my answers?</summary>
-            <p>They stay in this browser tab and disappear when you close it. When live AI is on, your choices and scores are sent to Anthropic&apos;s API to write the replies, without your name. If you type something, those words are sent too, so leave out names and private details. The game does not save them. The phone data in the game is made up, and nothing is read from your phone.</p>
+            <p>They stay in this browser tab and disappear when you close it. When live AI is on, your choices and scores are sent to Anthropic&apos;s API to write the replies, without your name. The phone data in the game is made up, and nothing is read from your phone.</p>
           </details>
           <p className="note">For learning only. This is not financial advice or a psychological assessment, and incomes, loans and markets are simulated.</p>
         </div>
@@ -270,7 +257,7 @@ export default function Game() {
   const pick = step.id.startsWith("pick") ? picked[Number(step.id.slice(4))] : undefined;
   const topic = step.topic;
   const tried = EXPERIMENTS.includes(step.id as Experiment) && seen.has(step.id);
-  const isCheck = ["month", "signals", "short_cost", "long_cost"].includes(step.id);
+  const isCheck = ["month", "signals", "short_cost", "long_cost", "together"].includes(step.id);
   const goalKnown = shown.some((a) => a.topic === `${goal}_goal`);
   const narrowing = topic && (chapter === "Near goal" || chapter === "Big goal") && goalKnown && (topic === `${goal}_goal` || followUps(goal, player.answers.find((a) => a.topic === `${goal}_goal`)?.option).includes(topic));
 
@@ -292,11 +279,11 @@ export default function Game() {
             {topic && (!step.id.startsWith("pick") || pick) && (
               <Ask topic={topic} text={pick?.text ?? QUESTIONS[topic].question} ai={pick?.ai} chosen={player.answers.find((a) => a.topic === topic)?.option} estimate={narrowing ? world.goals[goal] : undefined} onChoose={(o) => answer(topic, o)} onPreview={setPreview} />
             )}
-            {(topic === "short_goal" || topic === "long_goal") && <GoalWords which={goal} listen={hear} onHear={setHeard} onUse={(h, by) => useHeard(goal, h, by)} />}
             {step.id.startsWith("pick") && !pick && <h1 tabIndex={-1} className="question thinking">Choosing your next question</h1>}
             {step.id === "month" && <MonthCheck household={world.household} nudge={player.nudges.income} onNudge={(income) => update({ nudges: { ...player.nudges, income }, decisions: {}, reason: null })}><Reads topics={YOU} answers={player.answers} onChange={show} /></MonthCheck>}
-            {step.id === "signals" && <PhoneSignals signals={world.signals} uneven={world.uneven} months={world.emergencyMonths} />}
-            {(step.id === "short_cost" || step.id === "long_cost") && <CostCheck which={goal} estimate={world.goals[goal]} household={world.household} nudge={player.nudges[goal]} onNudge={(n) => update({ nudges: { ...player.nudges, [goal]: n }, decisions: {}, reason: null })}><Reads topics={inChapter.flatMap((s) => s.topic ?? [])} answers={player.answers} details={player.details[goal]} onChange={show} /></CostCheck>}
+            {step.id === "signals" && <PhoneSignals signals={world.signals} uneven={world.uneven} months={world.emergencyMonths}><Insights player={player} moment="month" title="Put together, your month says" notice={notice} /></PhoneSignals>}
+            {step.id === "together" && <Together player={player}><Insights player={player} moment="goals" title="What stands out" notice={notice} /></Together>}
+            {(step.id === "short_cost" || step.id === "long_cost") && <CostCheck which={goal} estimate={world.goals[goal]} household={world.household} nudge={player.nudges[goal]} onNudge={(n) => update({ nudges: { ...player.nudges, [goal]: n }, decisions: {}, reason: null })}><Reads topics={inChapter.flatMap((s) => s.topic ?? [])} answers={player.answers} onChange={show} /></CostCheck>}
             {tried ? <Tried id={step.id as Experiment} player={player} /> : (
               <>
                 {step.id === "boxes" && <Boxes seed={player.seed} onDone={(boxes) => experiment("boxes", { boxes })} />}
@@ -305,12 +292,12 @@ export default function Game() {
               </>
             )}
             {step.id === "life" && <Life player={player} log={log} onDecide={(decisions) => update({ decisions })} onDone={() => show("result")} />}
-            {step.id === "result" && <Result player={player} ask={ask} log={log} onReason={(reason) => update({ reason })} onChange={() => show("phone")} onAgain={start} />}
+            {step.id === "result" && <Result player={player} ask={ask} notice={notice} log={log} onReason={(reason) => update({ reason })} onChange={() => show("phone")} onAgain={start} />}
           </div>
           {step.id !== "result" && (
             <div className="nav">
               <button onClick={() => window.history.back()}>Back</button>
-              {step.id !== "life" && (isCheck || tried || done(step)) && <button className="primary" onClick={() => (isCheck ? finish(step.id) : show(steps[index + 1].id))}>{isCheck && !seen.has(step.id) ? "Looks right" : "Next"}</button>}
+              {step.id !== "life" && (isCheck || tried || done(step)) && <button className="primary" onClick={() => (isCheck ? finish(step.id) : show(steps[index + 1].id))}>{isCheck && step.id !== "together" && !seen.has(step.id) ? "Looks right" : "Next"}</button>}
               {step.topic && Object.keys(player.decisions).length > 0 && <span className="note">A new answer restarts your ten years.</span>}
             </div>
           )}
@@ -322,19 +309,7 @@ export default function Game() {
 }
 
 const chapterOf = (topic: Topic): Chapter => (YOU.includes(topic) ? "Your world" : pathHas("short", topic) ? "Near goal" : pathHas("long", topic) ? "Big goal" : "Instincts");
-const pathHas = (which: Which, topic: Topic) => topic === `${which}_goal` || [0, 1, 2, 3].some((i) => followUps(which, i).includes(topic));
-
-/** Tapping an answer overrides anything exact the visitor said about it earlier. */
-function without(details: Player["details"], topic: Topic): Player["details"] {
-  if (topic === "short_goal") return { ...details, short: {} };
-  if (topic === "long_goal") return { ...details, long: {} };
-  const which = pathHas("short", topic) ? "short" : pathHas("long", topic) ? "long" : null;
-  if (!which) return details;
-  const { months, guests, share, price }: Player["details"]["short"] = details[which];
-  // Saying who pays goes with a stated price. Any other new detail replaces it.
-  const whoPays = [0, 1, 2, 3].some((i) => paysTopic(which, i) === topic);
-  return { ...details, [which]: { ...(months && { months }), ...(guests && topic !== "wedding_guests" && { guests }), ...(share && !whoPays && { share }), ...(price && whoPays && { price }) } };
-}
+const pathHas = (which: "short" | "long", topic: Topic) => topic === `${which}_goal` || [0, 1, 2, 3].some((i) => followUps(which, i).includes(topic));
 
 /** The street on the first page. */
 const INTRO: Player["answers"] = [
