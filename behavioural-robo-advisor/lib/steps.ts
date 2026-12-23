@@ -90,7 +90,7 @@ export function factsFor(input: StepInput): Record<string, unknown> {
   return facts;
 }
 
-/** Written by hand or built from the figures. The page labels this "Prewritten", never "AI". */
+/** Written by hand or built from the figures. The page says it was worked out from the player's numbers, and never calls it AI. */
 export function prewritten(input: StepInput): StepOutput {
   const { player } = input;
   if (input.step === "question") {

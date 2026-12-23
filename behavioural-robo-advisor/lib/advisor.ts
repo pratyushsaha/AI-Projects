@@ -63,11 +63,34 @@ async function call<T>(client: Anthropic, system: string, content: unknown, sche
   return { data: null, problem: "it was not in the agreed format", usage };
 }
 
-/** Personal insights. Any that lean on too little evidence, or use a figure from elsewhere, are dropped before the player sees them. */
-export async function readInsights(client: Anthropic, player: Player, moment: Moment): Promise<{ insights: Insight[]; dropped: string[]; usage: Usage }> {
+/** A second try is only worth it if the first was quick, because someone is waiting. */
+const RETRY_WITHIN = 9_000;
+const add = (a: Usage, b: Usage): Usage => ({ input: a.input + b.input, output: a.output + b.output });
+/** Tells the AI what was wrong with its last try. */
+const withFix = (content: object, wrong?: string) => (wrong ? { ...content, fix_this: `Your last reply was rejected because ${wrong}.` } : content);
+
+/** Personal insights, with one more try if none passed the rules. */
+export async function readInsights(client: Anthropic, player: Player, moment: Moment) {
+  const started = Date.now();
+  const first = await tryInsights(client, player, moment);
+  if (first.insights.length || Date.now() - started > RETRY_WITHIN) return first;
+  const second = await tryInsights(client, player, moment, first.dropped[0]);
+  return { ...second, dropped: [...first.dropped, ...second.dropped], usage: add(first.usage, second.usage) };
+}
+/** One reply for any other step, with one more try if it broke a rule. */
+export async function askAdvisor(client: Anthropic, input: StepInput) {
+  const started = Date.now();
+  const first = await tryAdvisor(client, input);
+  if (first.reply.ok || Date.now() - started > RETRY_WITHIN) return first;
+  const second = await tryAdvisor(client, input, first.reply.reason);
+  return { ...second, usage: add(first.usage, second.usage) };
+}
+
+/** Any that lean on too little evidence, or use a figure from elsewhere, are dropped before the player sees them. */
+async function tryInsights(client: Anthropic, player: Player, moment: Moment, wrong?: string): Promise<{ insights: Insight[]; dropped: string[]; usage: Usage }> {
   const evidence = evidenceFor(player, moment);
   const schema = z.object({ insights: z.array(z.object({ title: z.string(), text: z.string(), based_on: z.array(z.enum(evidence.map((e) => e.id) as [string, ...string[]])) })) });
-  const { data, problem, usage } = await call(client, NOTICE, { moment: ABOUT_MOMENT[moment], how_many: WANTED[moment], evidence }, schema);
+  const { data, problem, usage } = await call(client, NOTICE, withFix({ moment: ABOUT_MOMENT[moment], how_many: WANTED[moment], evidence }, wrong), schema);
   if (!data) return { insights: [], dropped: [problem], usage };
   const dropped: string[] = [];
   const insights = data.insights.slice(0, WANTED[moment]).flatMap((x) => {
@@ -80,13 +103,13 @@ export async function readInsights(client: Anthropic, player: Player, moment: Mo
   return { insights, dropped: insights.length || dropped.length ? dropped : ["it found nothing to say"], usage };
 }
 
-export async function askAdvisor(client: Anthropic, input: StepInput): Promise<{ reply: Reply; usage: Usage }> {
+async function tryAdvisor(client: Anthropic, input: StepInput, wrong?: string): Promise<{ reply: Reply; usage: Usage }> {
   const facts = factsFor(input);
   const topics = input.step === "question" ? allowedTopics(input.player.answers.map((a) => a.topic)) : [];
   const base = { text: z.string(), why: z.string() };
   const schema = topics.length ? z.object({ topic: z.enum(topics as [string, ...string[]]), ...base }) : z.object(base);
 
-  const { data, problem: broken, usage } = await call(client, `${SHARED}\n\n${TASKS[input.step]}`, facts, schema);
+  const { data, problem: broken, usage } = await call(client, `${SHARED}\n\n${TASKS[input.step]}`, withFix(facts, wrong), schema);
   const fail = (reason: string) => ({ reply: { ok: false as const, reason }, usage });
   if (!data) return fail(broken);
   const output = data as StepOutput;

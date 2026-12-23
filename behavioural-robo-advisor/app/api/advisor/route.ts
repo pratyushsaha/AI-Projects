@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       return id ? Response.json({ live: true, playId: id }) : off("Today's live AI plays are used up");
     }
     if (!(await spendCall(store, body.playId))) return off("This play has used its AI replies");
-    const client = new Anthropic({ timeout: 12_000, maxRetries: 0 });
+    const client = new Anthropic({ timeout: 9_000, maxRetries: 1 });
     if (body.step === "insight") {
       const { insights, dropped } = await readInsights(client, body.player, body.moment);
       return Response.json({ live: true, insights, rejected: dropped[0] });

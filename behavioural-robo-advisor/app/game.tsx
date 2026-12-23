@@ -91,7 +91,7 @@ export default function Game() {
         setThinking(false);
         const part = PART[input.step];
         if (advice.rejected) log(part, { by: "Rule", text: `Rejected the AI's reply because ${advice.rejected}.` });
-        else if (advice.reason) log("Live AI", { by: "Rule", text: `${advice.reason}, so you see prewritten text instead.` });
+        else if (advice.reason) log("Live AI", { by: "Rule", text: `${advice.reason}, so this was worked out from your numbers instead.` });
         const what = { question: "Chose the next question", mismatch: "Asked about the mismatch", explain: "Explained the plan", pushback: "Answered you", answer: "Answered your question" }[input.step];
         log(part, { by: advice.by, text: `${what}. ${advice.why}` }, input.step === "question" ? { hold: "Instincts" } : {});
         return advice;
@@ -114,7 +114,7 @@ export default function Game() {
       setThinking(false);
       const part = MOMENT[moment];
       if (noticed.rejected) log(part, { by: "Rule", text: `Rejected an AI insight because ${noticed.rejected}.` });
-      else if (noticed.reason) log("Live AI", { by: "Rule", text: `${noticed.reason}, so you see prewritten text instead.` });
+      else if (noticed.reason) log("Live AI", { by: "Rule", text: `${noticed.reason}, so this was worked out from your numbers instead.` });
       log(part, { by: noticed.by, text: `${noticed.by === "AI" ? "Joined up the evidence and wrote" : "Picked"}: ${noticed.insights.map((x) => `“${x.title}”`).join(", ")}.` });
       return noticed;
     })();

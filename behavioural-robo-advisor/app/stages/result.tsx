@@ -182,7 +182,7 @@ function Says({ advice }: { advice: Advice }) {
   return (
     <div className="says">
       <p>{advice.text}</p>
-      <p className="why"><b className={`by ${advice.by}`}>{advice.by}</b> {advice.why}</p>
+      <p className="why">{advice.by === "AI" ? <><b className="by AI">AI</b> {advice.why}</> : "Worked out from your numbers."}</p>
     </div>
   );
 }

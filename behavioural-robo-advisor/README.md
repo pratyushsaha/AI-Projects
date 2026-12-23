@@ -33,7 +33,7 @@ flowchart LR
   F --> G[Rules set the plan]
   G --> H[AI explains and answers push-back]
   H --> I{Check the AI's words}
-  I -- Fails --> J[Prewritten text]
+  I -- Fails --> J[Try once more, then text worked out by code]
   I -- Passes --> K[You see it]
 ```
 
@@ -157,7 +157,7 @@ Nothing in this project is used to judge credit.
 
 - Choices stay in the browser tab and disappear when it closes. There is no typing and no login.
 - For live AI replies, choices and scores go to Anthropic's API, and the first screen says so.
-- Live AI is limited to 20 plays a day and 14 replies a play. After that, visitors see insights and answers written by rules from their own figures, labelled "Prewritten".
+- Live AI is limited to 20 plays a day and 14 replies a play. After that, visitors see insights and answers written by rules from their own figures, labelled "Worked out from your numbers".
 - If the store that counts plays is not connected, live AI stays off.
 - It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The estimate is $4 to $8 a month if every play is used. This has not been measured yet.
 - There is no limit per visitor, so one person could use up a day's plays.
@@ -178,7 +178,7 @@ You need Node 22 or later.
 
 ```bash
 npm install
-npm run dev       # http://localhost:3000, with prewritten text
+npm run dev       # http://localhost:3000, with answers worked out by code
 npm test
 npm run evaluate  # free: scores the eight test players
 ```
@@ -201,7 +201,7 @@ Add `?seed=42` to the address to replay the same household and markets.
 | `lib/profile.ts` | Scores, rules and the plan |
 | `lib/simulate.ts` | The ten years, month by month |
 | `lib/spending.ts` | Spending categories and confidence |
-| `lib/insights.ts` | The evidence behind each insight, and the prewritten ones |
+| `lib/insights.ts` | The evidence behind each insight, and the ones code writes when live AI is off |
 | `lib/advisor.ts` | The AI steps and their prompts |
 | `lib/figures.ts` | The check on AI writing |
 | `lib/limits.ts` | The daily limit |

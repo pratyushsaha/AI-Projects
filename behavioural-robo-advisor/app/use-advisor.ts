@@ -5,20 +5,20 @@ import { type Insight, type Moment, plainInsights } from "../lib/insights";
 import { prewritten, type StepInput, type StepOutput } from "../lib/steps";
 import type { Player } from "../lib/types";
 
-export type Advice = StepOutput & { by: "AI" | "Prewritten"; rejected?: string; reason?: string };
+export type Advice = StepOutput & { by: "AI" | "Code"; rejected?: string; reason?: string };
 type Answer = { live: boolean; reason?: string; playId?: string; rejected?: string; output?: StepOutput; insights?: Insight[] };
-export type Noticed = { insights: Insight[]; by: "AI" | "Prewritten"; rejected?: string; reason?: string };
+export type Noticed = { insights: Insight[]; by: "AI" | "Code"; rejected?: string; reason?: string };
 
 async function post(body: unknown): Promise<Answer> {
   try {
-    const response = await fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(16_000) });
+    const response = await fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(29_000) });
     return response.ok ? ((await response.json()) as Answer) : { live: false, reason: "The AI could not be reached" };
   } catch {
     return { live: false, reason: "The AI could not be reached" };
   }
 }
 
-/** Asks the live AI, and falls back to prewritten text if it is off, used up, slow or breaks a rule. */
+/** Asks the live AI, and falls back to answers worked out by code if it is off, used up, slow or breaks a rule. */
 export function useAdvisor() {
   const play = useRef<Promise<Answer> | null>(null);
 
@@ -32,10 +32,10 @@ export function useAdvisor() {
   const ask = useCallback(
     async (input: StepInput): Promise<Advice> => {
       const { playId, reason } = await start();
-      if (!playId) return { ...prewritten(input), by: "Prewritten", reason };
+      if (!playId) return { ...prewritten(input), by: "Code", reason };
       const answer = await post({ ...input, playId });
       if (answer.output) return { ...answer.output, by: "AI" };
-      return { ...prewritten(input), by: "Prewritten", rejected: answer.rejected, reason: answer.reason };
+      return { ...prewritten(input), by: "Code", rejected: answer.rejected, reason: answer.reason };
     },
     [start],
   );
@@ -45,7 +45,7 @@ export function useAdvisor() {
       const { playId, reason } = await start();
       const answer: Answer = playId ? await post({ step: "insight", moment, player, playId }) : { live: false, reason };
       if (answer.insights?.length) return { insights: answer.insights, by: "AI", rejected: answer.rejected };
-      return { insights: plainInsights(player, moment), by: "Prewritten", rejected: answer.rejected, reason: answer.reason };
+      return { insights: plainInsights(player, moment), by: "Code", rejected: answer.rejected, reason: answer.reason };
     },
     [start],
   );

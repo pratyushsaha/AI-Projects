@@ -30,7 +30,7 @@ export default function Insights({ player, moment, title, notice }: { player: Pl
                 <h3>{x.title}</h3>
                 <p>{x.text}</p>
                 <div className="based">
-                  <p><b className={`by ${noticed.by}`}>{noticed.by}</b> Based on</p>
+                  <p>{noticed.by === "AI" && <b className="by AI">AI</b>} {noticed.by === "AI" ? "Based on" : "Worked out from"}</p>
                   <ul>{x.based_on.flatMap((id) => (evidence.has(id) ? [<li key={id}>{evidence.get(id)}</li>] : []))}</ul>
                 </div>
               </li>

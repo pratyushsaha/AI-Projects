@@ -71,6 +71,8 @@ describe("the public endpoint", () => {
 describe("AI insights", () => {
   /** Stands in for Claude. */
   const pretend = (insights: unknown) => ({ messages: { create: async () => ({ stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify({ insights }) }] }) } }) as unknown as Parameters<typeof readInsights>[0];
+  /** Gives each reply in turn. */
+  const inTurn = (...replies: unknown[]) => { let i = 0; return { messages: { create: () => pretend(replies[i++]).messages.create({} as never) } } as unknown as Parameters<typeof readInsights>[0]; };
   const good = { title: "You stay calm", text: "You looked ahead in both.", based_on: ["crash", "boxes"] };
   const boxes = `${player.boxes}`;
 
@@ -87,6 +89,10 @@ describe("AI insights", () => {
   it("refuses evidence that does not exist", async () => {
     const { insights, dropped } = await readInsights(pretend([{ ...good, based_on: ["crash", "horoscope"] }]), player, "you");
     expect(insights).toHaveLength(0);
-    expect(dropped).toEqual(["it was not in the agreed format"]);
+    expect(dropped).toEqual(["it was not in the agreed format", "it was not in the agreed format"]);
+  });
+  it("tries once more when nothing passed", async () => {
+    const { insights } = await readInsights(inTurn([{ ...good, text: "You lost 7341." }], [good]), player, "you");
+    expect(insights).toEqual([good]);
   });
 });

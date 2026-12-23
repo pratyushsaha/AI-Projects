@@ -33,4 +33,4 @@ export type Decisions = z.infer<typeof DecisionsSchema>;
 export type EventId = keyof Decisions;
 export type Answer = Player["answers"][number];
 export type Mix = { equity: number; debt: number; gold: number };
-export type Trace = { by: "AI" | "Code" | "Rule" | "Prewritten"; text: string };
+export type Trace = { by: "AI" | "Code" | "Rule"; text: string };
