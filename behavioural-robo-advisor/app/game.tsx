@@ -20,7 +20,7 @@ import Result from "./stages/result";
 import Insights, { Together } from "./stages/insights";
 import { type Advice, type Noticed, useAdvisor } from "./use-advisor";
 
-const PART: Record<StepInput["step"], string> = { question: "Instincts", mismatch: "Result", explain: "Plan", pushback: "Your push-back", answer: "Your questions" };
+const PART: Record<StepInput["step"], string> = { question: "Instincts", mismatch: "Result", explain: "Plan", portfolio: "Your portfolio", pushback: "Your push-back", answer: "Your questions" };
 const MOMENT: Record<Moment, string> = { month: "Your world", goals: "Big goal", you: "What we noticed" };
 const EXPERIMENTS = ["boxes", "patience", "nerves"] as const;
 type Experiment = (typeof EXPERIMENTS)[number];
@@ -92,7 +92,7 @@ export default function Game() {
         const part = PART[input.step];
         if (advice.rejected) log(part, { by: "Rule", text: `Rejected the AI's reply because ${advice.rejected}.` });
         else if (advice.reason) log("Live AI", { by: "Rule", text: `${advice.reason}, so this was worked out from your numbers instead.` });
-        const what = { question: "Chose the next question", mismatch: "Asked about the mismatch", explain: "Explained the plan", pushback: "Answered you", answer: "Answered your question" }[input.step];
+        const what = { question: "Chose the next question", mismatch: "Asked about the mismatch", explain: "Explained the plan", portfolio: "Explained risk against return", pushback: "Answered you", answer: "Answered your question" }[input.step];
         log(part, { by: advice.by, text: `${what}. ${advice.why}` }, input.step === "question" ? { hold: "Instincts" } : {});
         return advice;
       })();

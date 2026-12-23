@@ -2,8 +2,8 @@
 import { randomUUID } from "node:crypto";
 
 export const PLAYS_PER_DAY = 50;
-/** Two questions, three sets of insights, one mismatch question, one explanation, three answers and two push-backs, with two to spare. */
-export const CALLS_PER_PLAY = 14;
+/** Two questions, three sets of insights, one mismatch question, two explanations, three answers and two push-backs, with two to spare. */
+export const CALLS_PER_PLAY = 15;
 const PLAY_SECONDS = 60 * 60;
 
 /** The one Redis command used, so tests can stand in for it. */

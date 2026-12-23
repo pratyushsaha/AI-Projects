@@ -17,6 +17,7 @@ for (const p of players) {
     ...[2, 1].map((n) => ({ step: "question" as const, player: { ...player, answers: player.answers.slice(0, -n) } })),
     ...(assess(player).mismatch ? [{ step: "mismatch" as const, player }] : []),
     { step: "explain", player },
+    { step: "portfolio", player },
     { step: "pushback", player, ask: "all_equity" },
     { step: "answer", player, about: "mattered" },
   ];

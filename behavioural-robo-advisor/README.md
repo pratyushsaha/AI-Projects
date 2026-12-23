@@ -59,7 +59,7 @@ The rules:
 
 ## The maths
 
-**Fund mix.** This uses modern portfolio theory (Markowitz, 1952). The code tries every whole-percent mix of equity, debt and gold, and keeps those that no other mix beats on both risk and return. Your risk level sets how much yearly swing is allowed, from 3% to 15%, and the plan is the best mix within it. Gold is capped at 15%, and at least 10% stays in debt.
+**Fund mix.** This uses modern portfolio theory (Markowitz, 1952). The code tries every whole-percent mix of equity, debt and gold, and keeps those that no other mix beats on both risk and return. Your risk level sets how much yearly swing is allowed, from 3% to 15%, and the plan is the best mix within it. Gold is capped at 15%, and at least 10% stays in debt. The result page marks your mix on the curve, and shows what one step up might add in a typical year and cost in a bad one.
 
 | | Expected return a year | Typical yearly swing |
 |---|---|---|
@@ -157,7 +157,7 @@ Nothing in this project is used to judge credit.
 
 - Choices stay in the browser tab and disappear when it closes. There is no typing and no login.
 - For live AI replies, choices and scores go to Anthropic's API, and the first screen says so.
-- Live AI is limited to 50 plays a day and 14 replies a play. After that, visitors see insights and answers written by rules from their own figures, labelled "Worked out from your numbers".
+- Live AI is limited to 50 plays a day and 15 replies a play. After that, visitors see insights and answers written by rules from their own figures, labelled "Worked out from your numbers".
 - If the store that counts plays is not connected, live AI stays off.
 - It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The estimate is $10 to $20 a month if every play is used. This has not been measured yet.
 - There is no limit per visitor, so one person could use up a day's plays.
@@ -187,7 +187,7 @@ Add `?seed=42` to the address to replay the same household and markets.
 
 **To turn on live AI,** copy `.env.example` to `.env.local` and fill in the API key and an Upstash Redis store. On Vercel, set `ANTHROPIC_API_KEY` and connect an Upstash Redis store to the project.
 
-**To check the AI's writing,** add only the API key and run `npm run evaluate:ai`. It makes about 60 calls and costs a few cents.
+**To check the AI's writing,** add only the API key and run `npm run evaluate:ai`. It makes about 70 calls and costs a few cents.
 
 ## Where things are
 

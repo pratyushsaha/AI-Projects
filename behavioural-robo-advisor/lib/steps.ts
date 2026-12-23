@@ -1,11 +1,12 @@
 /** What each AI step is told, and what is shown if the AI is unavailable. Shared by the page and the server. */
 import { DID, inWords } from "./insights";
 import { rupees } from "./money";
-import { assess, goalChances, level, oddsText, type PushBack, PUSH_BACKS, pushBack, replay } from "./profile";
+import { assess, goalChances, level, monthlySplit, oddsText, type PushBack, PUSH_BACKS, pushBack, replay } from "./profile";
+import { mixForScore, nextTo, type Year } from "./portfolio";
 import { allowedTopics, optionsOf, QUESTIONS, REASON_QUESTION, type Topic } from "./questions";
-import type { Player } from "./types";
+import type { Mix, Player } from "./types";
 
-export type StepInput = { step: "question" | "mismatch" | "explain"; player: Player } | { step: "pushback"; player: Player; ask: PushBack } | { step: "answer"; player: Player; about: About };
+export type StepInput = { step: "question" | "mismatch" | "explain" | "portfolio"; player: Player } | { step: "pushback"; player: Player; ask: PushBack } | { step: "answer"; player: Player; about: About };
 export type StepOutput = { text: string; why: string; topic?: Topic };
 
 /** Questions a player can tap about their own plan. Each one is asked with their own figures. */
@@ -27,12 +28,16 @@ function workedOut(player: Player, about: About): string {
     const top = replay(player).effects.sort((x, y) => Math.abs(y.effect) - Math.abs(x.effect))[0];
     return top ? `You ${(DID[top.id] as Record<string, string>)[player.decisions[top.id]!]}, and that moved your result most. It ${top.effect < 0 ? "cost" : "earned"} ${rupees(Math.abs(top.effect))} compared with the steady choice in the same markets. In another market it could have gone the other way.` : "You made the steady choice at every stop, so no single decision moved your result. That is the main thing to repeat.";
   }
-  const spare = rupees(a.afford.spare);
   if (a.afford.spare <= 0) return "Nothing is left over this month, so start with spending or the EMI. The goals can wait until there is some room.";
-  return a.emergencyGap > 0 ? `Move the ${spare} that is left over into savings on payday. Do that until the emergency fund has ${rupees(a.emergencyGap)} more. The ${inWords(a.goals.long.name)} comes after that.` : `The emergency fund is full, so split the ${spare} that is left over between the ${inWords(a.goals.short.name)} and the ${inWords(a.goals.long.name)}. Move it on payday, before it can be spent.`;
+  const { now, later, spare } = monthlySplit(player, a.mix);
+  const [near, big] = [inWords(a.goals.short.name), inWords(a.goals.long.name)];
+  if (now) return `Of the ${rupees(spare)} left over, put ${now.near ? `${rupees(now.savings)} into emergency savings and ${rupees(now.near)} towards the ${near}` : "all of it into emergency savings"}. Do it on payday, before it can be spent. The ${big} starts once the fund has ${rupees(a.emergencyGap)} more.`;
+  return `The emergency fund is full, so put ${rupees(later.near)} towards the ${near} and ${rupees(spare - later.near)} towards the ${big}. Do it on payday, before it can be spent.`;
 }
 
 const chosen = (player: Player) => player.answers.map((a) => ({ about: QUESTIONS[a.topic].about, answer: optionsOf(a.topic)[a.option].label, meaning: optionsOf(a.topic)[a.option].reads }));
+const LIMIT = { afford: "what the household can afford", did: "how they behaved", said: "what they said" };
+
 export function factsFor(input: StepInput): Record<string, unknown> {
   const { player } = input;
   if (input.step === "question") {
@@ -64,6 +69,16 @@ export function factsFor(input: StepInput): Record<string, unknown> {
     },
   };
   if (input.step === "mismatch") return facts;
+  if (input.step === "portfolio") {
+    const { here, there, up } = nextTo(a.mix);
+    const year = (y: Year) => ({ mix: { equity_index: `${y.mix.equity}%`, debt: `${y.mix.debt}%`, gold: `${y.mix.gold}%` }, a_typical_year_adds: rupees(y.typical), a_bad_year_about_1_in_20: y.bad > 0 ? `loses ${rupees(y.bad)}` : "roughly breaks even" });
+    facts.what_set_the_risk_level = LIMIT[a.binding];
+    facts.for_every_rupees_1_00_000_invested = { their_mix: year(here), [up ? "one_step_up" : "one_step_down"]: year(there) };
+    if (up) facts.would_the_rules_allow_the_step_up = there.mix.equity <= mixForScore(a.afford.score).equity ? "Yes, the household could afford it" : "No, the household cannot afford that much loss";
+    facts.long_term_goal = a.goals.long.name;
+    facts.code_worked_out = portfolioText(player, a.mix);
+    return facts;
+  }
   const odds = goalChances(player, replay(player).plan, a.mix);
   facts.plan = {
     long_term_mix: { equity_index: `${a.mix.equity}%`, debt: `${a.mix.debt}%`, gold: `${a.mix.gold}%` },
@@ -74,7 +89,7 @@ export function factsFor(input: StepInput): Record<string, unknown> {
     emergency_fund_target: `${rupees(a.emergencyTarget)} (${a.emergencyMonths} months of spending)`,
     still_to_save_for_it: rupees(a.emergencyGap),
     rules_applied: a.rules.map((r) => r.text),
-    what_set_the_risk_level: { afford: "what the household can afford", did: "how they behaved", said: "what they said" }[a.binding],
+    what_set_the_risk_level: LIMIT[a.binding],
   };
   if (input.step === "pushback") {
     const p = pushBack(player, input.ask);
@@ -90,6 +105,14 @@ export function factsFor(input: StepInput): Record<string, unknown> {
   return facts;
 }
 
+/** Risk against return in words, for a mix that may have changed after a push-back. */
+export function portfolioText(player: Player, mix: Mix): string {
+  const { here, there, up } = nextTo(mix);
+  const lost = (y: Year) => (y.bad > 0 ? `could lose ${rupees(y.bad)}` : "would roughly break even");
+  const why = { afford: "what your household can afford sets the limit", did: "your choices in the game set the limit", said: "your own answers set the limit" }[assess(player).binding];
+  return `You sit here because ${why}. For every ₹1,00,000 invested, a typical year might add ${rupees(here.typical)}, and a bad one ${lost(here)}. ${up ? "One step up" : "One step down"}, a typical year might add ${rupees(there.typical)}, ${up ? "but" : "and"} a bad one ${lost(there)}.`;
+}
+
 /** Written by hand or built from the figures. The page says it was worked out from the player's numbers, and never calls it AI. */
 export function prewritten(input: StepInput): StepOutput {
   const { player } = input;
@@ -103,6 +126,7 @@ export function prewritten(input: StepInput): StepOutput {
     const p = pushBack(player, input.ask);
     return { text: p.rule, why: "The rules decide what can change." };
   }
+  if (input.step === "portfolio") return { text: portfolioText(player, a.mix), why: "Built from the curve and the scores." };
   if (input.step === "answer") return { text: workedOut(player, input.about), why: "Built from your own choices and figures." };
   const lead = {
     afford: "The household's finances set the limit here, not your nerves.",

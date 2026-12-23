@@ -60,6 +60,25 @@ export function questionnaireOnly(player: Player): Strategy {
   return { long: mix, short: mix, emergencyMonths: 0, shortShare: shortShare(household, makeGoals(household, player).short), bonusToLoan: 0 };
 }
 
+export type Split = { savings: number; near: number } & Mix;
+/** Where this month's leftover money goes, in rupees, following the same order as the ten-year plan. `now` is null once the emergency fund is full. */
+export function monthlySplit(player: Player, mix: Mix): { spare: number; now: Split | null; later: Split } {
+  const a = assess(player);
+  const spare = Math.max(0, a.afford.spare);
+  const hundred = (n: number) => roundTo(n, 100);
+  // With one month saved, half goes to the goal that is due soon. Before that, everything goes to savings.
+  const oneMonth = a.household.expenses + a.household.emi;
+  const nearNow = a.household.savings > oneMonth ? hundred(spare / 2) : 0;
+  const near = hundred(spare * a.strategy.shortShare);
+  const long = spare - near;
+  const [equity, gold] = [hundred((long * mix.equity) / 100), hundred((long * mix.gold) / 100)];
+  return {
+    spare,
+    now: a.emergencyGap > 0 ? { savings: spare - nearNow, near: nearNow, equity: 0, debt: 0, gold: 0 } : null,
+    later: { savings: 0, near, equity, gold, debt: long - equity - gold },
+  };
+}
+
 export type PushBack = "all_equity" | "ignore_game" | "sooner" | "less_risk";
 export const PUSH_BACKS: Record<PushBack, string> = {
   all_equity: "I want 100% equity",

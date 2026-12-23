@@ -41,7 +41,7 @@ export function needs(player: Player) {
 /** How long the emergency fund takes if everything left over goes into it. */
 function pace(gap: number, spare: number): string {
   const months = spare > 0 ? Math.ceil(gap / spare) : Infinity;
-  return months > 60 ? "At that pace, filling it takes more than 5 years" : `At that pace, it is full in about ${months === 1 ? "1 month" : `${months} months`}`;
+  return months > 60 ? "Putting all of it aside would still take more than 5 years to fill it" : `Putting all of it aside would fill it in about ${months === 1 ? "1 month" : `${months} months`}`;
 }
 
 /** Everything an insight may use at this moment, in words the player can check. */
@@ -101,7 +101,7 @@ export function plainInsights(player: Player, moment: Moment): Insight[] {
     const why = a.uneven ? ` The target is ${a.emergencyMonths} months of spending because your pay goes up and down.` : a.afford.dependents ? ` The target is ${a.emergencyMonths} months of spending because everyone at home looks to you.` : "";
     return [{
       title: a.afford.spare / a.household.income < 0.15 ? "One surprise could undo a good month" : "You have room to build a cushion",
-      text: `You have ${rupees(a.afford.spare)} left over each month, and the emergency fund comes before any goal. ${pace(a.emergencyGap, a.afford.spare)}.${why}`,
+      text: `You have ${rupees(a.afford.spare)} left over each month, and the emergency fund comes before your big goal. ${pace(a.emergencyGap, a.afford.spare)}.${why}`,
       based_on: ["left_over", "emergency_fund", "pace", ...(a.uneven ? ["uneven_pay"] : a.afford.dependents ? ["who_calls"] : [])],
     }];
   }

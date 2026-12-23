@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { problemWith } from "../lib/figures";
 import { bombAt, patienceState } from "../lib/experiments";
-import { assess, PUSH_BACKS, type PushBack, pushBack, replay } from "../lib/profile";
+import { assess, monthlySplit, PUSH_BACKS, type PushBack, pushBack, replay } from "../lib/profile";
 import { estimate, LAKH } from "../lib/goals";
 import { makeHousehold } from "../lib/household";
-import { chances, expected, FRONTIER, mixForScore, volatility } from "../lib/portfolio";
+import { chances, expected, FRONTIER, mixForScore, nextTo, rebalanceExample, swingUnmixed, volatility } from "../lib/portfolio";
 import { evidenceFor, type Moment, needs, plainInsights, WANTED } from "../lib/insights";
 import { allowedTopics, followUps, optionsOf, PICKS, POOL, QUESTIONS, type Topic } from "../lib/questions";
 import { signalsFor, UNEVEN } from "../lib/signals";
@@ -202,6 +202,48 @@ describe("the fund mix", () => {
   });
 });
 
+describe("the portfolio section", () => {
+  it("splits the month so it adds up", () => {
+    for (const base of inputs) for (const seed of SEEDS.slice(0, 20)) {
+      const player = { ...base, seed };
+      const { spare, now, later } = monthlySplit(player, assess(player).mix);
+      for (const s of now ? [now, later] : [later]) {
+        const parts = [s.savings, s.near, s.equity, s.debt, s.gold];
+        expect(parts.reduce((x, y) => x + y, 0)).toBe(spare);
+        for (const n of parts) expect(n).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+  it("sends money where the ten-year plan does", () => {
+    for (const player of inputs) {
+      const { spare, now, later } = monthlySplit(player, assess(player).mix);
+      // Savings beyond the emergency fund all go in at the start, so an ordinary month is the second one. Amounts vary a little from month to month, so compare shares.
+      const { short, long } = replay(player).plan.months[1].added;
+      if (now) {
+        expect(long).toBe(0);
+        expect(short > 0).toBe(now.near > 0);
+      } else expect(Math.abs(short / (short + long) - later.near / spare)).toBeLessThan(0.1);
+    }
+  });
+  it("moves along the curve, and never offers more return for less risk", () => {
+    for (const { mix } of FRONTIER) {
+      const { here, there, up } = nextTo(mix);
+      expect(there.mix.equity === mix.equity).toBe(false);
+      expect(Math.sign(there.typical - here.typical)).toBe(up ? 1 : -1);
+      expect(Math.sign(there.bad - here.bad)).toBe(up ? 1 : -1);
+      expect(volatility(mix)).toBeLessThanOrEqual(swingUnmixed(mix));
+    }
+  });
+  it("puts the drifted example back in balance", () => {
+    for (const { mix } of FRONTIER) {
+      const e = rebalanceExample(mix);
+      expect(e.drifted.equity + e.drifted.debt + e.drifted.gold).toBe(100);
+      expect(e.toDebt + e.toGold).toBe(e.sell);
+      expect(Math.abs(((e.drifted.equity / 100) * e.total - e.sell) / e.total - mix.equity / 100)).toBeLessThan(0.01);
+    }
+  });
+});
+
 describe("the check on AI writing", () => {
   const facts = { salary: "₹1,20,000", share: "45%" };
   it("passes text that uses the facts", () => expect(problemWith("EMIs take 45% of your ₹1,20,000 salary.", facts, 200)).toBeNull());
@@ -214,7 +256,7 @@ describe("the check on AI writing", () => {
   ])("rejects %s", (_, text) => expect(problemWith(text, facts, 200)).not.toBeNull());
   it("prewritten text passes the same check", () => {
     for (const player of inputs) {
-      const steps = [{ step: "mismatch", player }, { step: "explain", player }, ...Object.keys(PUSH_BACKS).map((ask) => ({ step: "pushback", player, ask })), ...Object.keys(ABOUT).map((about) => ({ step: "answer", player, about }))] as Parameters<typeof prewritten>[0][];
+      const steps = [{ step: "mismatch", player }, { step: "explain", player }, { step: "portfolio", player }, ...Object.keys(PUSH_BACKS).map((ask) => ({ step: "pushback", player, ask })), ...Object.keys(ABOUT).map((about) => ({ step: "answer", player, about }))] as Parameters<typeof prewritten>[0][];
       for (const s of steps) expect(problemWith(prewritten(s).text, factsFor(s), 700)).toBeNull();
     }
   });

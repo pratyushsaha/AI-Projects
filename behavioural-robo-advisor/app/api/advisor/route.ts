@@ -11,7 +11,7 @@ export const maxDuration = 30;
 const playId = z.uuid();
 const Body = z.discriminatedUnion("step", [
   z.strictObject({ step: z.literal("start") }),
-  z.strictObject({ step: z.enum(["question", "mismatch", "explain"]), playId, player: PlayerSchema }),
+  z.strictObject({ step: z.enum(["question", "mismatch", "explain", "portfolio"]), playId, player: PlayerSchema }),
   z.strictObject({ step: z.literal("pushback"), playId, player: PlayerSchema, ask: z.enum(["all_equity", "ignore_game", "sooner", "less_risk"]) }),
   z.strictObject({ step: z.literal("answer"), playId, player: PlayerSchema, about: z.enum(["mix", "mattered", "this_month"]) }),
   z.strictObject({ step: z.literal("insight"), playId, player: PlayerSchema, moment: z.enum(["month", "goals", "you"]) }),

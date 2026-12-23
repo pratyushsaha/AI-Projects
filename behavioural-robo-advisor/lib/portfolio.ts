@@ -40,6 +40,39 @@ export const riskBudget = (score: number) => 0.03 + (0.12 * Math.min(100, Math.m
 export const bestMix = (budget: number): Mix => (FRONTIER.findLast((p) => p.risk <= budget + 1e-9) ?? FRONTIER[0]).mix;
 export const mixForScore = (score: number) => bestMix(riskBudget(score));
 
+const LAKH = 1_00_000;
+const hundred = (n: number) => Math.round(n / 100) * 100;
+export type Year = { mix: Mix; swing: number; typical: number; /** Lost in a bad year, about 1 in 20. A minus means even that year ends with a small gain. */ bad: number };
+/** What a year could look like for each ₹1,00,000 in a mix, at the assumed returns. */
+export function yearOf(mix: Mix): Year {
+  const swing = volatility(mix);
+  return { mix, swing, typical: hundred(expected(mix) * LAKH), bad: hundred((1.645 * swing - expected(mix)) * LAKH) };
+}
+/** A mix next to the one a step further up the curve, or a step down for someone already near the top. A step is 20 points of risk score. */
+export function nextTo(mix: Mix): { here: Year; there: Year; up: boolean } {
+  const step = riskBudget(20) - riskBudget(0);
+  const higher = bestMix(volatility(mix) + step);
+  const up = higher.equity - mix.equity >= 5;
+  return { here: yearOf(mix), there: yearOf(up ? higher : bestMix(volatility(mix) - step)), up };
+}
+/** The swing if equity, debt and gold always moved together. The gap between this and the real one is what mixing gives you. */
+export const swingUnmixed = (mix: Mix) => ASSETS.reduce((sum, a) => sum + (mix[a] / 100) * SPREAD[a], 0);
+
+/** Selling to rebalance comes last, once a part has drifted by more than this many points. */
+export const DRIFT_LIMIT = 5;
+/** ₹1,00,000 in a mix after equity has run ahead by 7 points, and what would move to put it back. */
+export function rebalanceExample(mix: Mix) {
+  const grown = Math.min(mix.equity + DRIFT_LIMIT + 2, 97) / 100;
+  const others = ((100 - mix.equity) / 100) * LAKH;
+  const total = others / (1 - grown);
+  const now = { equity: total * grown, debt: (mix.debt / 100) * LAKH, gold: (mix.gold / 100) * LAKH };
+  const toGold = hundred((mix.gold / 100) * total - now.gold);
+  const toDebt = hundred((mix.debt / 100) * total - now.debt);
+  const share = (n: number) => Math.round((n / total) * 100);
+  const drifted: Mix = { equity: share(now.equity), gold: share(now.gold), debt: 100 - share(now.equity) - share(now.gold) };
+  return { drifted, total: hundred(total), sell: toDebt + toGold, toDebt, toGold };
+}
+
 const PATHS = 1_000;
 /** Tries 1,000 random markets with the same monthly savings (a minus is money taken out). Returns the chance of getting within 2% of the target or better, and what 3 in 4 of them reach. */
 export function chances(savings: readonly number[], mix: Mix, target: number, seed: number) {

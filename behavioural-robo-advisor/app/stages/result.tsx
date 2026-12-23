@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { rupees } from "../../lib/money";
 import { assess, level, goalChances, monthlyNeeded, oddsText, PUSH_BACKS, type PushBack, pushBack, questionnaireOnly, replay } from "../../lib/profile";
 import { REASONS } from "../../lib/questions";
-import { ABOUT, type About, type StepInput } from "../../lib/steps";
+import { ABOUT, type About, portfolioText, type StepInput } from "../../lib/steps";
 import type { Mix, Player, Trace } from "../../lib/types";
 import { EVENT_NAME } from "../board";
 import type { Advice } from "../use-advisor";
 import { SpendingProfile } from "./spending";
-import Frontier from "./frontier";
+import Portfolio from "./portfolio";
 import Insights, { type Notice } from "./insights";
 import WorthChart from "./worth-chart";
 
@@ -21,6 +21,7 @@ export default function Result({ player, ask, notice, log, onReason, onChange, o
   const waiting = a.mismatch && player.reason === null;
   const [question, setQuestion] = useState<Advice | null>(null);
   const [advice, setAdvice] = useState<Advice | null>(null);
+  const [curve, setCurve] = useState<Advice | null>(null);
   const [pushes, setPushes] = useState<{ said: string; ask: PushBack; mix: Mix; advice: Advice | null }[]>([]);
   const did = useRef({ scored: false, mismatch: false, explained: false });
 
@@ -38,6 +39,7 @@ export default function Result({ player, ask, notice, log, onReason, onChange, o
       did.current.explained = true;
       for (const rule of a.rules) log("Plan", { by: "Rule", text: rule.text });
       log("Plan", { by: "Code", text: `Set the long-term mix to ${a.mix.equity}% equity, ${a.mix.debt}% debt and ${a.mix.gold}% gold.` });
+      void ask({ step: "portfolio", player }).then(setCurve);
       void ask({ step: "explain", player }).then(setAdvice);
     }
   }, [a, ask, log, player, waiting]);
@@ -86,6 +88,9 @@ export default function Result({ player, ask, notice, log, onReason, onChange, o
         </div>
       ) : (
         <>
+          <Portfolio player={player} a={a} mix={mix} said={questionnaireOnly(player).long}>
+            {mix.equity !== a.mix.equity ? <p>{portfolioText(player, mix)}</p> : curve ? <Says advice={curve} /> : <p className="note">Explaining where you sit</p>}
+          </Portfolio>
           <Insights player={player} moment="you" title="What we noticed about you" notice={notice} />
           <div className="plan">
             <h2>The plan for this household</h2>
@@ -108,11 +113,6 @@ export default function Result({ player, ask, notice, log, onReason, onChange, o
               ))}
             </div>
             <p className="note">Each chance comes from trying the same monthly savings in 1,000 random markets. It includes the medical bill and the late pay from the game, but not a crash as bad as the one you played.</p>
-            <MixBar mix={mix} />
-            <h3>Why this mix</h3>
-            <p>The curve shows the best expected return for each level of ups and downs. This is modern portfolio theory: mixing things that rise and fall at different times gives a smoother ride than any one alone. Your risk level decides how far along the curve you go.</p>
-            <Frontier key={mix.equity} mix={mix} said={questionnaireOnly(player).long} />
-            <p className="note">New money goes to whichever part has fallen behind. If the mix still drifts more than 5 points, sell a little to bring it back.</p>
           </div>
 
           <div className="push">
@@ -197,17 +197,6 @@ function Score({ name, score, text, rough }: { name: string; score: number; text
         {rough && <em style={{ left: `${Math.max(0, score - 12)}%`, right: `${Math.max(0, 88 - score)}%` }} />}
       </div>
       <p>{text}</p>
-    </div>
-  );
-}
-
-const PARTS = [["equity", "Broad equity index fund"], ["debt", "Debt index fund"], ["gold", "Gold fund"]] as const;
-function MixBar({ mix }: { mix: Mix }) {
-  return (
-    <div className="mix">
-      <h3>Long-term mix</h3>
-      <div className="stack" aria-hidden="true">{PARTS.map(([k]) => mix[k] > 0 && <i key={k} className={k} style={{ flexGrow: mix[k] }} />)}</div>
-      <ul>{PARTS.map(([k, label]) => <li key={k}><i className={k} />{label} <b>{mix[k]}%</b></li>)}</ul>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 /** Ten years of a made-up household's money, one month at a time. */
 import { type Goal, type Household, LOAN_RATE } from "./household";
-import { CORRELATION, RETURN, SPREAD } from "./portfolio";
+import { CORRELATION, DRIFT_LIMIT, RETURN, SPREAD } from "./portfolio";
 import { normal, random } from "./random";
 import type { Decisions, EventId, Mix } from "./types";
 
@@ -8,7 +8,6 @@ export const MONTHS = 120;
 /** Yearly interest on a savings account and on a new personal loan. Assumptions. */
 const CASH = 0.035;
 const NEW_LOAN = 0.18;
-export const DRIFT_LIMIT = 5;
 const ASSETS = ["equity", "debt", "gold"] as const;
 
 export const EVENTS: { id: EventId; month: number }[] = [
