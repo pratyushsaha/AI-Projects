@@ -1,146 +1,120 @@
 /** What the game noticed about one player. Code collects the evidence, the AI joins it up, and each insight shows what it is based on. */
-import { rupees } from "./money";
-import { assess, goalChances, monthlyNeeded, oddsText, replay } from "./profile";
-import { optionsOf, pathFor, QUESTIONS } from "./questions";
-import { STEADY } from "./simulate";
-import type { Decisions, EventId, Mix, Player } from "./types";
+import { CHAT, FALL, optionsOf, type Topic, TOPICS } from "./chat";
+import { moneyOf, PART_NAME } from "./household";
+import { targetsOf } from "./goals";
+import { didIn, EVENTS } from "./life";
+import { rupees, shortRupees } from "./money";
+import { assess, oddsFor, oddsText, saidText } from "./profile";
+import { type Part, PARTS, type Player } from "./types";
 
-/** After the budget, after both goals, and at the end. Nothing about nerves is said before the ten years, because it could change how someone plays them. */
+/** After the month, after the goals, and in the summary. Nothing about nerves is said before the games, because it could change how someone plays them. */
 export type Moment = "month" | "goals" | "you";
 export type Evidence = { id: string; text: string };
 export type Insight = { title: string; text: string; based_on: string[] };
 /** How many insights each moment shows. */
 export const WANTED: Record<Moment, number> = { month: 1, goals: 1, you: 3 };
 
-/** What each decision was, in words. */
-export const DID: { [K in EventId]: Record<NonNullable<Decisions[K]>, string> } = {
-  bonus: { invest: "invested your bonus", save: "kept your bonus as savings", prepay: "put your bonus towards debt", spend: "spent your bonus" },
-  tip: { big: "put three months of pay into a hot tip", small: "put half a month of pay into a hot tip", ignore: "ignored a hot tip" },
-  crash: { sell: "sold everything when markets crashed", pause: "stopped investing for a year when markets crashed", hold: "changed nothing when markets crashed", buy: "bought more when markets crashed" },
-  medical: { cash: "paid the medical bill from savings", sell: "sold investments for the medical bill", loan: "took a loan for the medical bill" },
-  delay: { cash: "lived on savings when pay was late", sell: "sold investments when pay was late", card: "used a credit card when pay was late" },
-  boom: { all_in: "moved everything into equity in the boom", leave: "stopped rebalancing in the boom", rebalance: "kept to your mix in the boom" },
-};
-/** A goal's name as it reads after "the". */
-export const inWords = (goal: string) => ({ "Own home": "home", "Own shop": "shop", "Child's college": "college fund", "Work by choice": "freedom fund" })[goal] ?? goal.toLowerCase();
-/** Some answers are already things people say, with their own quotation marks. */
-export const quote = (label: string) => (label.startsWith("“") ? label : `“${label}”`);
-const didIn = (id: EventId, decisions: Decisions) => (DID[id] as Record<string, string>)[decisions[id] ?? STEADY[id]!];
-
-const DEBT_ONLY: Mix = { equity: 0, debt: 100, gold: 0 };
-const MIDDLE: Mix = { equity: 45, debt: 40, gold: 15 };
-const hundred = (n: number) => Math.round(n / 100) * 100;
-/** What each goal needs a month, before the plan has set a mix. */
-export function needs(player: Player) {
-  const { goals, afford } = assess(player);
-  const short = hundred(monthlyNeeded(goals.short.target, goals.short.months, DEBT_ONLY));
-  const long = hundred(monthlyNeeded(goals.long.target, goals.long.months, MIDDLE));
-  return { goals, short, long, both: short + long, spare: afford.spare };
+/** A typed answer only counts for what was understood from it, and the player has seen that line. */
+export function chatLines(player: Player): { topic: Topic; answer: string; understood: string | null }[] {
+  return TOPICS.flatMap((topic) => {
+    const a = player.answers.find((x) => x.topic === topic);
+    if (!a) return [];
+    const option = a.option === null ? null : optionsOf(topic)[a.option];
+    return [{ topic, answer: a.typed ?? option?.label ?? "", understood: a.heard ?? option?.reads ?? null }];
+  });
 }
 
-/** How long the emergency fund takes if everything left over goes into it. */
-function pace(gap: number, spare: number): string {
-  const months = spare > 0 ? Math.ceil(gap / spare) : Infinity;
-  return months > 60 ? "Putting all of it aside would still take more than 5 years to fill it" : `Putting all of it aside would fill it in about ${months === 1 ? "1 month" : `${months} months`}`;
+/** How long the safety money takes at this pace. */
+function pace(fullAfter: number | null): string {
+  return fullAfter === null ? "At this pace it would take many years to fill" : `At this pace it is full in about ${fullAfter === 1 ? "1 month" : fullAfter <= 36 ? `${fullAfter} months` : `${Math.round(fullAfter / 12)} years`}`;
 }
 
 /** Everything an insight may use at this moment, in words the player can check. */
 export function evidenceFor(player: Player, moment: Moment): Evidence[] {
   const a = assess(player);
-  const h = a.household;
-  const said = (topic: keyof typeof QUESTIONS) => {
-    const option = player.answers.find((x) => x.topic === topic)?.option;
-    return option === undefined ? [] : [{ id: topic, text: `You picked ${quote(optionsOf(topic)[option].label)} when asked: ${QUESTIONS[topic].question}` }];
+  const m = moneyOf(player);
+  const said = (topic: Topic) => {
+    const line = chatLines(player).find((x) => x.topic === topic && x.understood);
+    return line ? [{ id: topic, text: `You ${player.answers.find((x) => x.topic === topic)?.typed ? "wrote" : "picked"} “${line.answer}” when asked: ${CHAT[topic].ask}` }] : [];
   };
-  const left = { id: "left_over", text: `${rupees(a.afford.spare)} is left over each month` };
-  const saved = { id: "savings", text: `${rupees(h.savings)} is saved, enough for ${a.afford.months.toFixed(1)} months of spending and EMI` };
+  const left = { id: "left_over", text: a.spare >= 0 ? `${rupees(a.spare)} is left over each month` : `Spending is ${rupees(-a.spare)} more than income each month` };
+  const saved = { id: "savings", text: `${rupees(m.savings)} is saved, enough for ${a.afford.months.toFixed(1)} months of spending` };
+  const safety = { id: "safety_money", text: `Safety money of ${a.safetyMonths} months is ${rupees(a.safetyTarget)}${a.safetyGap > 0 ? `, so ${rupees(a.safetyGap)} is still to be saved. ${pace(a.fullAfter)}` : ", and it is already saved"}` };
+  const biggest = [...PARTS].filter((p): p is Part => p !== "emi").sort((x, y) => m.parts[y] - m.parts[x])[0];
 
   if (moment === "month") return [
-    left, saved,
-    { id: "month", text: `${rupees(h.income)} comes in each month and ${rupees(h.expenses)} is spent` },
-    ...(h.emi ? [{ id: "loan", text: `${rupees(h.emi)} a month goes to a loan EMI` }] : []),
-    ...(a.uneven ? [{ id: "uneven_pay", text: `Pay moves by about ${a.signals.unevenness}% from month to month` }] : [{ id: "steady_pay", text: "Pay is the same every month" }]),
-    { id: "emergency_fund", text: `An emergency fund of ${a.emergencyMonths} months would be ${rupees(a.emergencyTarget)}` },
-    ...(a.emergencyGap > 0 ? [{ id: "pace", text: pace(a.emergencyGap, a.afford.spare) }] : []),
-    ...said("month_end"), ...said("who_calls"),
+    left, saved, safety,
+    { id: "month", text: `${rupees(m.income)} comes in each month and ${rupees(a.spending)} is spent` },
+    { id: "biggest", text: `${PART_NAME[biggest]} is the biggest part of the month, at ${rupees(m.parts[biggest])}` },
+    { id: "fun", text: `${rupees(m.parts.fun)} a month goes on shopping and going out` },
+    ...(m.parts.emi ? [{ id: "loan", text: `${rupees(m.parts.emi)} a month goes to loan EMIs` }] : []),
+    ...(["work", "friday", "sale", "weekend", "phone", "bills"] as const).flatMap(said),
   ];
-  if (moment === "goals") {
-    const n = needs(player);
-    return [
-      { id: "near_goal", text: `${n.goals.short.name}: ${rupees(n.goals.short.target)} in ${n.goals.short.months / 12} years, about ${rupees(n.short)} a month` },
-      { id: "big_goal", text: `${n.goals.long.name}: ${rupees(n.goals.long.target)} in ${n.goals.long.months / 12} years, about ${rupees(n.long)} a month` },
-      { id: "both", text: `Together they need about ${rupees(n.both)} a month` },
-      { ...left, text: `${left.text}. That ${n.both > n.spare ? `is ${rupees(n.both - n.spare)} a month short of what both need` : "covers both"}` },
-      ...pathFor(player.answers, []).short.concat(pathFor(player.answers, []).long).flatMap(said),
-    ];
-  }
-  const lives = replay(player);
-  const odds = goalChances(player, lives.plan, a.mix);
-  const waited = player.patience.filter(Boolean).length;
+  const goals = a.goalPots.map((p, i) => ({ id: `goal_${i + 1}`, text: `${p.name}: ${shortRupees(targetsOf(p.goal!).middle)} needed in ${p.years} years, about ${rupees(Math.round(p.need / 100) * 100)} a month` }));
+  const fit = goals.length ? [{ id: "all_goals", text: a.short > 0 ? `Your goals need about ${rupees(Math.round(a.needed / 100) * 100)} a month, which is ${rupees(Math.round(a.short / 100) * 100)} more than what is left over` : `Your goals need about ${rupees(Math.round(a.needed / 100) * 100)} a month, and what is left over covers that` }] : [{ id: "no_goal", text: `You have no set goal, and want your money to grow for ${a.pots[0].years} years` }];
+  if (moment === "goals") return [left, saved, safety, ...goals, ...fit, ...(["home", "weekend", "bills"] as const).flatMap(said)];
+
+  const d = a.did;
+  const falls = d.fall.map((x) => ({ sell: "sold", hold: "held on", add: "added money" })[x]);
+  const odds = oddsFor(player, a);
   return [
-    ...(["stated_risk", "extra_money", "fall_before_goal", "experience", "deadline"] as const).flatMap(said),
-    { id: "boxes", text: `You opened ${player.boxes} of 100 boxes` },
-    { id: "waiting", text: `You waited for more money ${waited} times out of 5` },
-    { id: "watching", text: `You invested ${a.did.nerves.watching}% when you saw every result, and ${a.did.nerves.away}% when you saw every third` },
-    ...(Object.keys(STEADY) as EventId[]).map((id) => {
-      const effect = lives.effects.find((e) => e.id === id)?.effect;
-      return { id, text: `You ${didIn(id, player.decisions)}${effect ? `, which ${effect < 0 ? "cost" : "earned"} ${rupees(Math.abs(effect))} in this market` : ""}` };
-    }),
-    { id: "near_goal", text: `${a.goals.short.name}: the plan has a ${oddsText(odds.short.chance)} chance of reaching it` },
-    { id: "big_goal", text: `${a.goals.long.name}, ${a.goals.long.months / 12} years away: the plan has a ${oddsText(odds.long.chance)} chance of reaching it, counting pay rises and yearly bonuses` },
-    left, saved,
+    { id: "own_words", text: `Before the games you said: “${saidText(player)}”` },
+    ...(player.fall === null ? [] : [{ id: "fall_before_goal", text: `If money for a goal fell four months before you need it, you would: ${FALL[player.fall].toLowerCase()}` }]),
+    ...(d.played ? [
+      { id: "boxes", text: `You opened ${d.box} of 100 boxes before stopping. On average, stopping at 50 pays best` },
+      { id: "watching", text: `You invested ${d.nerves.watching}% when you saw every result, and ${d.nerves.away}% when you saw every third` },
+      { id: "fall_game", text: `In the falling market game you ${falls.length > 1 ? `${falls.slice(0, -1).join(", then ")}, then ${falls.at(-1)}` : `${falls[0]} at the first drop`}` },
+    ] : []),
+    ...EVENTS.flatMap(({ id }) => { const did = didIn(player.life, id); return did ? [{ id, text: `You ${did}` }] : []; }),
+    ...goals.map((g, i) => ({ ...g, text: `${g.text}. The plan has a ${oddsText(odds.find((o) => o.pot.id === a.goalPots[i].id)!.chance)} chance of reaching it` })),
+    ...fit, left, saved, safety,
+    ...(["sale", "phone"] as const).flatMap(said),
   ];
 }
 
 const FITS = /\b(fits?|fitting|covers?|covered|comfortabl[ey]|enough|room|affordable|on track)\b/i;
 const SHORT = /\b(not|cannot|never|only|short|shortfall|gap|less|more than|bigger|smaller|unless|until|if|one|first)\b|n[’']t\b/i;
-/** Says no to an insight that claims both goals fit when this month's money falls short of them. */
+/** Says no to an insight that claims the goals fit when this month's money falls short of them. */
 export function wrongAboutGoals(player: Player, text: string): string | null {
-  const n = needs(player);
-  if (n.both <= n.spare) return null;
+  if (assess(player).short < 100) return null;
   const wrong = text.split(/(?<=[.!?])\s+/).some((sentence) => FITS.test(sentence) && !SHORT.test(sentence));
-  return wrong ? "it said both goals fit, but the money left over each month falls short of what they need" : null;
+  return wrong ? "it said the goals fit, but the money left over each month falls short of what they need" : null;
 }
 
 /** Insights written by rules, for when live AI is off. They use the player's own evidence too. */
 export function plainInsights(player: Player, moment: Moment): Insight[] {
   const a = assess(player);
+  const m = moneyOf(player);
   if (moment === "month") {
-    if (a.emergencyGap <= 0) return [{ title: "Your safety net is already there", text: `Your savings cover ${a.afford.months.toFixed(1)} months of spending and EMI, and the target here is ${a.emergencyMonths}. So the ${rupees(a.afford.spare)} left over each month can go to your goals.`, based_on: ["savings", "emergency_fund", "left_over"] }];
-    const why = a.uneven ? ` The target is ${a.emergencyMonths} months of spending because your pay goes up and down.` : a.afford.dependents ? ` The target is ${a.emergencyMonths} months of spending because everyone at home looks to you.` : "";
-    return [{
-      title: a.afford.spare / a.household.income < 0.15 ? "One surprise could undo a good month" : "You have room to build a cushion",
-      text: `You have ${rupees(a.afford.spare)} left over each month, and the emergency fund comes before your big goal. ${pace(a.emergencyGap, a.afford.spare)}.${why}`,
-      based_on: ["left_over", "emergency_fund", "pace", ...(a.uneven ? ["uneven_pay"] : a.afford.dependents ? ["who_calls"] : [])],
-    }];
+    if (a.spare <= 0) return [{ title: "This month spends more than it earns", text: "A little trimmed from the biggest part of the month would help more than any investment.", based_on: ["left_over", "biggest"] }];
+    if (a.safetyGap <= 0) return [{ title: "Your safety money is already there", text: `So the ${rupees(a.spare)} left over each month can go straight to your goals.`, based_on: ["savings", "safety_money", "left_over"] }];
+    if (a.spare / m.income < 0.15) return [{ title: "One surprise could undo a good month", text: `With ${rupees(a.spare)} left over, safety money matters more than any investment right now.`, based_on: ["left_over", "safety_money"] }];
+    return [{ title: "You have room to build a cushion", text: `${rupees(a.spare)} a month is left over. ${pace(a.fullAfter)}, even with some going to your goals.`, based_on: ["left_over", "safety_money"] }];
   }
   if (moment === "goals") {
-    const n = needs(player);
-    const near = inWords(n.goals.short.name);
-    const big = inWords(n.goals.long.name);
-    const based_on = ["near_goal", "big_goal", "left_over"];
-    if (n.both <= n.spare) return [{ title: "Both goals fit in your month", text: `Together they need about ${rupees(n.both)} a month, and you have ${rupees(n.spare)} left over. The main job now is to keep saving when a surprise arrives.`, based_on: ["both", ...based_on] }];
-    if (Math.min(n.short, n.long) <= n.spare) {
-      const [fits, waits] = n.short <= n.long ? [near, big] : [big, near];
-      return [{ title: "One goal fits today, but not both", text: `What is left over covers the ${fits}, but not the ${waits} as well. ${n.short <= n.long ? "The near goal can go first, and pay rises can feed the big one." : "A smaller budget for the near goal would free money for the big one."}`, based_on }];
-    }
-    return [{ title: "These goals are bigger than your month", text: `Together they need about ${rupees(n.both)} a month, and you have ${rupees(n.spare)} left over. A smaller budget for the ${near}, or more time for the ${big}, would help more than taking extra risk.`, based_on: ["both", ...based_on] }];
+    if (!a.goalPots.length) return [{ title: "No goal is needed to begin", text: "Safety money comes first, and the rest grows. A goal can join later without starting over.", based_on: ["no_goal", "safety_money"] }];
+    const [near, far] = [a.goalPots[0], a.goalPots.at(-1)!];
+    if (a.short < 100) return [{ title: a.goalPots.length > 1 ? "Your goals fit in your month" : "Your goal fits in your month", text: "The main job now is to keep saving when a surprise comes along.", based_on: ["all_goals", "left_over"] }];
+    if (a.goalPots.length > 1 && Math.min(near.need, far.need) <= a.spare) return [{ title: "One goal fits today, but not all of them", text: `More time for “${far.need > near.need ? far.name : near.name}” would close the gap better than taking more risk.`, based_on: ["all_goals", "goal_1", "goal_2"] }];
+    return [{ title: "Right now, this is bigger than your month", text: "More time or a smaller budget would help more than taking extra risk. Pay rises help too.", based_on: ["all_goals", "left_over"] }];
   }
 
-  const d = player.decisions;
-  const { watching, away } = a.did.nerves;
-  const waited = player.patience.filter(Boolean).length;
+  const d = a.did;
+  const crash = player.life.crash;
+  const soldGame = d.fall.includes("sell");
   const list: (Insight | false)[] = [
-    d.crash === "sell" || d.crash === "pause"
-      ? { title: "A falling market pulls you out", text: `In the game you ${didIn("crash", d)}. The choice is harder in the moment, so decide now what you will do next time and write it down.`, based_on: ["crash", "stated_risk"] }
-      : { title: "You can sit through a fall", text: `In the game you ${didIn("crash", d)}. A long-term plan needs that. Real money feels heavier, so keep an emergency fund to make it easier.`, based_on: ["crash", "savings"] },
-    away - watching >= 15 && { title: "Looking less may help you", text: `You invested ${watching}% when you saw every result, and ${away}% when you saw every third. Checking long-term money a few times a year may suit you better than every day.`, based_on: ["watching", "big_goal"] },
-    (d.tip === "big" || d.tip === "small" || d.boom === "all_in") && { title: "Other people's wins tempt you", text: `In the game you ${didIn(d.tip === "big" || d.tip === "small" ? "tip" : "boom", d)}. A simple rule can help: wait a week before acting on anything a friend or relative recommends.`, based_on: [d.tip === "big" || d.tip === "small" ? "tip" : "boom", "stated_risk"] },
-    waited <= 2 && { title: "Money today feels better than more later", text: `You waited ${waited} times out of 5. Moving savings out on payday, before you can spend them, takes that choice away.`, based_on: ["waiting", "left_over"] },
-    (d.delay === "card" || d.medical === "loan") && { title: "Surprises push you to borrow", text: `In the game you ${didIn(d.delay === "card" ? "delay" : "medical", d)}. Borrowing for a surprise costs more than any fund here is expected to earn, so the emergency fund matters more than the mix.`, based_on: [d.delay === "card" ? "delay" : "medical", "savings"] },
-    d.tip === "ignore" && { title: "Hot tips do not move you", text: `In the game you ${didIn("tip", d)}. That is worth keeping, because a tip only shows the people who won.`, based_on: ["tip", "boom"] },
-    waited > 2 && { title: "You can wait for something better", text: `You waited ${waited} times out of 5. That helps most with the ${inWords(a.goals.long.name)}, which is ${a.goals.long.months / 12} years away.`, based_on: ["waiting", "big_goal"] },
-    { title: "Your boxes tell a story too", text: `You opened ${player.boxes} of 100 boxes. ${player.boxes < 50 ? "You stopped before the halfway point, where the average prize is highest, so you gave up some money to feel safe." : "You went to or past the halfway point, where the average prize is highest, so the chance of losing it all did not put you off."}`, based_on: ["boxes", "stated_risk"] },
+    crash ? (crash === "sell" || crash === "wait"
+      ? { title: "A falling market pulls you out", text: `You ${didIn(player.life, "crash")}. Decide now what you'll do next time, and write it down.`, based_on: ["crash", "fall_game"] }
+      : soldGame ? { title: "With a plan, you held on", text: `You sold in the game, but later you ${didIn(player.life, "crash")}. Having a plan may be what changed.`, based_on: ["crash", "fall_game"] }
+      : { title: "You can sit through a fall", text: `You ${didIn(player.life, "crash")}. Real money feels heavier, so keep your safety money full.`, based_on: ["crash", "fall_game", "savings"] })
+      : d.played && { title: soldGame ? "A falling market pulls you out" : "You can sit through a fall", text: soldGame ? "You sold in the game. Decide now what you'll do in a real fall, and write it down." : "You held on in the game. Real money feels heavier, so keep your safety money full.", based_on: ["fall_game", "own_words"] },
+    d.played && d.nerves.away - d.nerves.watching >= 15 && { title: "Looking less may help you", text: `You invested ${d.nerves.away}% when you looked less often, and ${d.nerves.watching}% when you saw everything. A check every few months may be plenty.`, based_on: ["watching", "own_words"] },
+    (player.life.overspend === "card" || player.life.medical === "loan") && { title: "Surprises push you to borrow", text: `You ${didIn(player.life, player.life.overspend === "card" ? "overspend" : "medical")}. That is the exact job of safety money.`, based_on: [player.life.overspend === "card" ? "overspend" : "medical", "safety_money"] },
+    player.life.rally === "more" && { title: "Rising prices tempt you", text: "You moved more into shares after they jumped. Waiting a week before any such move can help.", based_on: ["rally", "own_words"] },
+    player.life.bonus === "treat" && { title: "Extra money goes quickly", text: "You spent your bonus. Splitting the next one, half for you and half for later, keeps the fun in.", based_on: ["bonus", "left_over"] },
+    player.life.medical === "safety" && { title: "You used safety money for its real job", text: "You paid the hospital bill from it and left your investments alone. Refill it first.", based_on: ["medical", "safety_money"] },
+    d.played && { title: "Your boxes tell a story too", text: `You opened ${d.box} of 100. ${d.box < 50 ? "You stopped before the point that pays best on average, so feeling safe was worth something to you." : "You went to or past the point that pays best on average, so the chance of losing it all didn't stop you."}`, based_on: ["boxes", "own_words"] },
+    { title: "Your month is the real engine", text: `What you save each month matters more than picking the perfect mix. Keep the ${rupees(Math.max(0, a.spare))} moving on payday.`, based_on: ["left_over", "savings"] },
   ];
   return list.filter((x) => x !== false).slice(0, WANTED.you);
 }

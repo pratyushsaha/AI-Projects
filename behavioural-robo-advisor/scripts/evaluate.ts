@@ -6,7 +6,7 @@ const rows = players.map((p) => {
   return {
     player: p.name,
     "said / did / afford": `${m.a.said} / ${m.a.did.score} / ${m.a.afford.score}`,
-    equity: `${m.a.mix.equity}% (want ${p.expected.equity.join("-")})`,
+    "long-term shares": `${m.equity}% (want ${p.expected.equity.join("-")})`,
     "first step": m.first,
     wrong: Object.entries(m.checks).filter(([, ok]) => !ok).map(([k]) => k).join(", ") || "-",
     "questionnaire only": `${m.baseline}% ${m.baselineChecks.equity ? "ok" : "wrong"}, first step ${m.baselineChecks.first ? "ok" : "wrong"}`,

@@ -1,20 +1,22 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { Redis } from "@upstash/redis";
 import { z } from "zod";
-import { askAdvisor, readInsights } from "../../../lib/advisor";
+import { findGoals, readInsights, readTyped, writeText } from "../../../lib/advisor";
+import { PROMPTS, TOPICS } from "../../../lib/chat";
 import { spendCall, startPlay, type Store } from "../../../lib/limits";
-import { allowedTopics } from "../../../lib/questions";
-import { PlayerSchema } from "../../../lib/types";
+import { PlayerSchema, Typed } from "../../../lib/types";
 
 export const maxDuration = 30;
 
 const playId = z.uuid();
+const reply = z.strictObject({ option: z.number().int().min(0).max(3).nullable(), typed: Typed.optional() });
 const Body = z.discriminatedUnion("step", [
   z.strictObject({ step: z.literal("start") }),
-  z.strictObject({ step: z.enum(["question", "mismatch", "explain", "portfolio"]), playId, player: PlayerSchema }),
-  z.strictObject({ step: z.literal("pushback"), playId, player: PlayerSchema, ask: z.enum(["all_equity", "ignore_game", "sooner", "less_risk"]) }),
-  z.strictObject({ step: z.literal("answer"), playId, player: PlayerSchema, about: z.enum(["mix", "mattered", "this_month"]) }),
+  z.strictObject({ step: z.literal("read"), playId, topic: z.enum([...TOPICS, "fall", "prompt_0", "prompt_1"]), typed: Typed }),
+  z.strictObject({ step: z.literal("goals"), playId, player: PlayerSchema, replies: z.array(reply).length(PROMPTS.length) }),
   z.strictObject({ step: z.literal("insight"), playId, player: PlayerSchema, moment: z.enum(["month", "goals", "you"]) }),
+  z.strictObject({ step: z.literal("portfolio"), playId, player: PlayerSchema }),
+  z.strictObject({ step: z.literal("answer"), playId, player: PlayerSchema, about: z.enum(["mix", "chance", "this_month"]) }),
 ]);
 
 const has = (...names: string[]) => names.some((n) => process.env[n]);
@@ -23,7 +25,7 @@ const off = (reason: string) => Response.json({ live: false, reason });
 
 export async function POST(request: Request) {
   const text = await request.text();
-  if (text.length > 4_000) return new Response("Too large", { status: 413 });
+  if (text.length > 8_000) return new Response("Too large", { status: 413 });
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -33,7 +35,6 @@ export async function POST(request: Request) {
   const parsed = Body.safeParse(json);
   if (!parsed.success) return new Response("Bad request", { status: 400 });
   const body = parsed.data;
-  if (body.step === "question" && allowedTopics(body.player.answers.map((a) => a.topic)).length === 0) return new Response("Bad request", { status: 400 });
   if (!ready()) return off("Live AI is not switched on");
 
   try {
@@ -44,15 +45,14 @@ export async function POST(request: Request) {
     }
     if (!(await spendCall(store, body.playId))) return off("This play has used its AI replies");
     const client = new Anthropic({ timeout: 9_000, maxRetries: 1 });
-    if (body.step === "insight") {
-      const { insights, dropped } = await readInsights(client, body.player, body.moment);
-      return Response.json({ live: true, insights, rejected: dropped[0] });
-    }
-    const { reply } = await askAdvisor(client, body);
-    if (!reply.ok) return Response.json({ live: true, rejected: reply.reason });
-    return Response.json({ live: true, output: { text: reply.text, why: reply.why, topic: reply.topic } });
+    const { data, problem } =
+      body.step === "read" ? await readTyped(client, body.topic, body.typed)
+      : body.step === "goals" ? await findGoals(client, body.player, body.replies)
+      : body.step === "insight" ? await readInsights(client, body.player, body.moment)
+      : await writeText(client, body);
+    return Response.json(data ? { live: true, data } : { live: true, rejected: problem });
   } catch (error) {
-    // Never log the visitor's choices, only what went wrong.
+    // Never log what the visitor typed or chose, only what went wrong.
     console.error("advisor failed:", error instanceof Error ? error.name : "unknown error");
     return off("The AI could not be reached");
   }

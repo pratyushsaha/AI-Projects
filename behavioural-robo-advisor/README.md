@@ -1,141 +1,131 @@
 # Nerve check: a behavioural robo-advisor
 
-Most robo-advisors ask how much risk you can take and believe the answer. This one also watches what you do, and checks what a household can afford. When the three disagree, it asks why before it plans anything.
+Most robo-advisors ask how much risk you can take and believe the answer. This one chats with you, watches how you play three short games, and checks what you can afford. It suggests a portfolio for your goals, then shows how that portfolio copes when life happens.
 
 **[Play the demo](https://roboadvisor-eight.vercel.app/)**
 
-![The street, with a wedding being planned and its cost range narrowing](docs/street.jpg)
+![Shares have jumped, and the portfolio is brought back to plan](docs/life.jpg)
 
-![Three insights about one player, each with the evidence behind it](docs/insights.jpg)
+![The summary, in cards](docs/summary.jpg)
 
-It takes about 8 minutes. It is for learning, and is not financial advice or a psychological assessment.
+It takes about 10 minutes. It is for learning, and is not financial advice or a psychological assessment.
 
 ## What you do
 
-1. **Build a street that looks like your life.** Four small scenes, such as "Which phone looks most like yours?", stand in for questions about salary, savings and family. Nothing says what a scene is for until the section ends. Then the game shows what it read into each answer, and you can change any of it.
-2. **Pick two goals.** Follow-up scenes narrow the cost. A wedding starts at ₹20,000 to ₹1.3 crore in a mid-sized city, and three answers bring it to a range such as ₹12 lakh to ₹28 lakh.
-3. **Three experiments, as yourself.** Open boxes before a bomb, choose between money now and more later, and invest with and without seeing every result. Three quick scenes follow. AI picks and words the last two.
-4. **Ten years on a snakes and ladders board.** The game stops six times, for things like a crash, a hot tip or late pay.
-5. **Result.** Three insights about how you handle money, each with the evidence behind it. Then what you said, what you did, what the household can afford, a passive plan, the chance of reaching each goal, and what each decision cost or earned. You can tap questions about your plan, or push back on it.
+1. **Getting to know you.** A casual chat about work, weekends and a cracked phone. Code turns it into a guess at your month, and you can change every figure. You also choose how much safety money to keep.
+2. **Your goals.** Say what, how much and by when, or let the game estimate the cost from two quick questions. If you have no goal, two light questions help find one, and AI suggests a few. You can also just let your money grow.
+3. **Your risk style.** Three short games: stop before a bomb, bet with and without seeing every result, and sit through a falling market. You can play them again.
+4. **Your portfolio.** One mix for each goal, why it suits you, and the chance of reaching each goal.
+5. **Life happens.** A bonus, an expensive month, a sharp rise, a hospital bill and a crash. You choose what to do, and see the portfolio respond.
+6. **Your summary.** A few cards to swipe, with the details behind a tap. It shows everything the game understood about you, and you can correct it.
 
-You can go back and change any answer. Only the experiments stay as first played, because a second try would not show your instinct. A panel called "Behind the scenes" labels every step **AI**, **Code** or **Rule**.
+Most answers are a tap. Every chat question also has a "Something else" box. AI reads what you type and shows what it understood. If the answer is unclear, the game draws no conclusion from it.
 
 ## Who does what
 
 ```mermaid
 flowchart LR
-  A[What you said] --> D{More than 20 points apart?}
-  B[What you did] --> D
-  D -- Yes --> E[AI asks why]
-  D -- No --> F[Code sets the risk level]
-  E --> F
-  C[What the household can afford] -- caps --> F
-  F --> G[Rules set the plan]
-  G --> H[AI explains and answers push-back]
-  H --> I{Check the AI's words}
-  I -- Fails --> J[Try once more, then text worked out by code]
-  I -- Passes --> K[You see it]
+  A[What you said] --> D[How much risk suits you]
+  B[How you played] --> D
+  C[What you can afford] -- sets the limit --> D
+  G[Your goals and dates] --> E[One mix for each goal]
+  D --> E
+  E --> F[Life happens]
+  F -- how you react --> D
+  F --> H[Rebalance]
 ```
 
 | Job | Done by | Why |
 |---|---|---|
-| Scores, fund mix, simulation, rebalancing | Code | It has to be exact and repeatable. |
-| Which question comes next, and its wording | AI | The useful question depends on what you just said. |
-| Personal insights after the budget, the goals and the result | Code, then AI | Code lists the evidence. The AI joins up two or more pieces and says why they matter for you. |
-| Answers to questions about your plan | Code, then AI | Code works out the answer. The AI ties it to what you did. |
-| Asking about a mismatch, explaining, answering push-back | AI | It has to respond to your own choices. |
-| Limits | Rules | The AI cannot talk its way past them. |
+| The monthly budget, scores, fund mix, chances and rebalancing | Code | It has to be exact and repeatable. |
+| Reading typed answers | AI | People say things no list of choices covers. |
+| Suggesting goals | AI, then code | AI picks up what you may want. Code adds the cost and date. |
+| Insights | Code, then AI | Code lists the evidence. AI joins two or more pieces, and "Why?" shows them. |
+| Explaining the portfolio and answering questions about it | Code, then AI | Code works out the answer. AI puts it in words that fit you. |
+
+If AI breaks a rule, it gets one more try. After that you see text written by code, labelled "Worked out from your numbers".
 
 The rules:
 
-1. Risk never goes above what the household can afford, even if you push back.
-2. Savings come first: 3 months of spending and EMIs, or 6 if income is uneven or everyone at home relies on you.
-3. While there is a loan, half of each bonus goes to it, because it costs more than any mix is expected to earn.
-4. Money needed within 3 years stays out of equity.
-5. Only broad fund types: equity index, debt and gold. No product names.
-6. New money goes to whichever part has fallen behind. Selling to rebalance comes last, after a drift of more than 5 points.
+1. Risk never goes above what you can afford, even if you ask for it.
+2. Safety money comes first: everything goes there until one month is covered, then half until it is full. The game suggests 3 months, or 6 if income goes up and down or your family relies on it.
+3. Money needed within 3 years stays out of shares.
+4. Only broad fund types: a share index, deposits and bonds, and gold. No product names.
+5. Extra money goes to whatever has fallen behind. Selling to rebalance comes last, after a drift of more than 5 points.
+6. No single chat answer decides your spending or savings.
 7. AI text is rejected if it uses a figure that is not in the facts, promises a result or names a real product. Numbers written as words are not caught.
 8. An AI insight is dropped if it does not name two pieces of evidence, or uses a figure from anywhere else.
 
 ## The maths
 
-**Fund mix.** This uses modern portfolio theory (Markowitz, 1952). The code tries every whole-percent mix of equity, debt and gold, and keeps those that no other mix beats on both risk and return. Your risk level sets how much yearly swing is allowed, from 3% to 15%, and the plan is the best mix within it. Gold is capped at 15%, and at least 10% stays in debt. The result page marks your mix on the curve, and shows what one step up might add in a typical year and cost in a bad one.
+**Risk level.** What you said and how you played are combined. If they differ by more than 20 points of 100, you are asked which feels more like you. What you can afford then sets the limit. It looks at savings, EMIs, money left over, who relies on you and how steady your income is. If you react differently when shares fall in "Life happens", the level moves and the portfolio follows.
+
+**Fund mix.** This uses modern portfolio theory (Markowitz, 1952). The code tries every whole-percent mix of shares, debt and gold, and keeps those that no other mix beats on both risk and return. Your risk level sets how much yearly swing is allowed, from 3% to 15%, and the plan is the best mix within it. Gold is capped at 15%, and at least 10% stays in debt.
 
 | | Expected return a year | Typical yearly swing |
 |---|---|---|
-| Equity | 11% | 17.5% |
-| Debt | 7% | 2.5% |
+| Shares | 11% | 17.5% |
+| Deposits and bonds | 7% | 2.5% |
 | Gold | 8% | 14.5% |
 
 Swings and correlations come from [HDFC Mutual Fund's figures for 2005 to 2024](https://files.hdfcfund.com/s3fs-public/Others/2025-02/HDFC%20Multi-Asset%20Fund%20Presentation%20(January%202025)%20(1).pdf). Expected returns are our own assumptions, set below [20-year history](https://fundsindia.com/blog/wp-content/uploads/2026/08/202608-FundsIndia-Wealth-Conversations.pdf) (12.1%, 7.6% and 13.7%).
 
-**One mix per goal.** Each goal is judged by its chance of being reached, following [Portfolio Optimization with Mental Accounts](https://ideas.repec.org/a/cup/jfinqa/v45y2010i02p311-334_00.html). The chance comes from trying the plan's monthly savings in 1,000 random markets. If it is low, the result page suggests a budget the plan can reach.
+**One mix per goal.** Each goal is judged by its chance of being reached, following [Portfolio Optimization with Mental Accounts](https://ideas.repec.org/a/cup/jfinqa/v45y2010i02p311-334_00.html). After three years, the most a goal can hold in shares rises by 12 points a year. The monthly amount is what reaches the middle of your budget in 3 of 4 random markets, and it is assumed to grow 5% a year with your pay. The chance comes from 1,000 more random markets.
 
-**The month adds up.** Income is always spending, plus loan payments, plus what is left. Money already saved is shown apart from it. A test checks this for every month.
+**The month adds up.** Income is always spending, plus loan EMIs, plus what is left. Tests check that the split of what is left adds up too.
 
 ## Where the numbers come from
 
+Prices were checked in December 2026.
+
 | Figure | Source |
 |---|---|
-| Income by type of work | [Government labour survey, 2025](https://www.mospi.gov.in/uploads/latestReleases/latest_release_1774607827733_3e8964a9-268b-4cc9-ad65-cfc8a9e32f08_Press_note_AR_PLFS_2025_23032025_V2.1_26032026_final.pdf) for salaries, and [Redseer, as reported by ClickPost](https://www.clickpost.ai/blog/gig-worker-statistics-india), for delivery work. Shop and office incomes are assumptions. |
-| Spending split | [Government consumption survey, 2023-24](https://www.mospi.gov.in/sites/default/files/press_release/HCES_Press_Note_2023-24_27122024_rev.pdf), grouped by us |
-| Loan size and length | Navi's average personal loan, ₹1.53 lakh over 35 months, [as reported from its draft prospectus](https://www.sujatawde.com/2026/12/bengaluru-based-navi-limited-files-drhp.html). The 18% rate is an assumption. |
-| Weddings | [HisabhKaro](https://hisabhkaro.com/learn/marriage-planning-india/) for plates and city budgets, and [The Curated Knot](https://thecuratedknot.com/blog/indian-wedding-cost-2026-city-breakdown) for the share spent on food |
-| Two-wheelers | [ACKO Drive](https://ackodrive.com/news/gst-reduction-from-28-to-18-on-sub-350-cc-bikes-how-it-impacts-honda-activa-hero-splendor-and-royal-enfield-classic-350-prices/) and [BikeCostCalculator](https://bikecostcalculator.com/bikes/honda-activa-125) |
-| Homes | [Median 2-bedroom prices by city](https://calculatorist.com/house-affordability/), with [RBI's limits on how much a bank can lend](https://www.rbi.org.in/Scripts/BS_ViewMasterCirculars.aspx?Id=12824) |
-| College | [CollegeAndFees](https://collegeandfees.com/blog/real-cost-of-engineering-in-india), for engineering |
-| Shops | [Accountune](https://accountune.com/how-to-start-a-kirana-store-in-india) |
+| Homes | [Average price per square foot in six big cities, Q3 2026](https://therealtytoday.com/news/news/bengaluru-housing-prices-rise-145-in-q3-highest-among-six-cities), and [Square Yards](https://www.squareyards.com/property-rates-in-kolkata) for Kolkata. Prices in mid-sized cities are set from [Crisil's figures, as reported by Business Today](https://www.businesstoday.in/real-estate/story/tier-2-cities-emerge-as-indias-next-housing-hotspots-nagpur-lucknow-coimbatore-lead-541342-2026-07-07). |
+| Weddings | Set so that 300 guests in a big city sits near the [₹40.9 lakh average reported by WedMeGood](https://www.wedmegood.com/blog/wedmegood-annual-wedding-industry-report-2026-2027/), whose users may spend more than most |
+| Bikes and cars | [BikeDekho](https://www.bikedekho.com/news/royal-enfield-classic-350-onroad-prices-for-september-2026-20325), CarDekho and 91Wheels, on-road |
+| Engineering college | [CollegeAndFees](https://collegeandfees.com/blog/engineering-fees-india-cheapest-vs-most-expensive-2026) |
+| Further studies | Careers360 for IIM fees, and [LeapScholar](https://leapscholar.com/blog/ms-in-us-cost/) for a US master's |
+| Trips | Zurich Kotak for Thailand, and [Pickyourtrail](https://pickyourtrail.com/blog/europe-trip-cost-from-india) for Europe |
+| Businesses | [Accountune](https://accountune.com/how-to-start-a-kirana-store-in-india) for shops, and [Petpooja](https://blog.petpooja.com/growth-scaling/cost-opening-cafe-india-complete-breakdown/) for cafés |
+| Office income | Near the [median for a software engineer with five years' experience](https://www.weekday.works/post/average-salary-in-india). Other incomes are assumptions. |
+| Monthly costs | [NoBroker's ranges for Bengaluru](https://www.nobroker.in/blog/cost-of-living-in-bangalore), adjusted for other cities from Business Today and Square Yards |
 
-Several of these are company blogs and not official statistics. Building costs, vehicles, other purchases, city adjustments and price rises (5% a year, or 8% for college) are assumptions.
-
-## Phone data, simulated
-
-People with little credit history still leave regular traces, such as recharges, power bills and UPI payments. The game makes up 12 months of these for the life you describe. **It never reads your phone.**
-
-It uses them for one thing. If income looks uneven, the emergency fund grows from 3 months to 6. Late bills and app use are shown but change nothing.
-
-There is some evidence for such data. In [one study](https://arxiv.org/abs/1712.05840v3), phone behaviour helped predict which borrowers of a South American telecom company would default. The riskiest fifth were 2.8 times as likely to default as the safest fifth. That may not hold in India, and Indian rules limit what a lender can collect, as covered below.
+Most of these are company blogs and not official statistics. Building costs, trips within India, short courses, costs in small towns and price rises (5% a year, or 8% for education) are assumptions. The budget is always yours to change.
 
 ## The psychology, and how far to trust it
 
-| Experiment | Based on |
+| Game | Based on |
 |---|---|
-| Bomb boxes (risk) | The [Bomb Risk Elicitation Task](https://link.springer.com/article/10.1007%2Fs11166-013-9170-z) |
-| Now or later (patience) | The style of question in the [Global Preferences Survey](https://gps.econ.uni-bonn.de/about) |
-| How often you look (nerves) | Research on myopic loss aversion, such as this [study of 2,245 students](https://www2.uibk.ac.at/downloads/c4041030/wpaper/2024-05.pdf) |
+| Stop in time | The [Bomb Risk Elicitation Task](https://link.springer.com/article/10.1007%2Fs11166-013-9170-z) |
+| Up or down | Research on myopic loss aversion, such as this [study of 2,245 students](https://www2.uibk.ac.at/downloads/c4041030/wpaper/2024-05.pdf) |
+| The falling market | Our own. It counts the most, because staying calm in a fall is what a plan needs. |
 
-These are adaptations and have not been validated. The nerves study compared groups of people, while here one person plays both versions. The six decisions in the ten-year game were written for this project.
+These are adaptations and have not been validated. The study behind the second game compared groups of people, while here one person plays both versions. The falling market was written for this project.
 
-Risk games are also noisy. In [one study of 1,507 people](https://pmc.ncbi.nlm.nih.gov/articles/PMC5627985), they barely matched what people said about themselves, and were less stable over time than people's own answers. So a mismatch leads to a question and not a verdict, and the patience score does not change the plan.
+Risk games are also noisy. In [one study of 1,507 people](https://pmc.ncbi.nlm.nih.gov/articles/PMC5627985), they barely matched what people said about themselves, and were less stable over time than people's own answers. So a mismatch leads to a question and not a verdict. The first try counts by default, because people learn the trick by the second.
 
 ## Results
 
-The expected results for eight made-up players were written before this version's scores were run on them. They are in [`data/players.json`](data/players.json).
+`npm run evaluate` scores eight made-up players against expected results in [`data/players.json`](data/players.json).
 
 | | Right fund mix and first step |
 |---|---|
-| This project | 8 of 8 |
-| Questionnaire only | 2 of 8 |
+| This project | 6 of 8 |
+| Questionnaire only | 3 of 8 |
 
-**What it gets wrong:** on the stricter test, where all seven checks must be right, it passes only 4 of 8.
+**What it gets wrong:** two players who stay calm but have thin savings get 56% and 57% in shares, just above the 55% expected. On the stricter test, where all seven checks must be right, it passes 5 of 8.
 
-- Three players were flagged as a mismatch when none was expected. Staying calm in the crash may count for too much in the behaviour score.
-- Two households were rated one level higher on what they can afford than expected.
+**How far to trust it:** not very far. The players, rules and expected results have the same author, and eight is a small number. The first run of this version scored 4 of 8. It gave too much room for risk to people with almost no savings, so the rule for what someone can afford was changed after seeing that. The expected results were not changed. The questionnaire never sees savings or loans, so it was always going to struggle on the first step. This shows that the design works, not that it would suit real investors.
 
-**How far to trust it:** the players, rules and expected results have the same author, and eight is a small number. The expected results were rewritten for this version by someone who had seen how the first one scored, and the accepted equity ranges are 25 to 35 points wide. The questionnaire-only version never sees savings or loans, so it was always going to struggle on the first step. This shows that the design works, not that it would suit real investors.
+**The AI's writing has not been scored yet.** `npm run evaluate:ai` records its replies for these players and for twelve typed answers, next to the evidence, ready to be marked.
 
-**The AI's writing has not been scored yet.** `npm run evaluate:ai` records its replies and insights for these players, next to the evidence, ready to be marked.
+## Phone data, simulated
 
-## Spending data
+People with little credit history still leave regular traces, such as bills and UPI payments. The summary has an optional link that shows what a year of these could look like. **The data is made up, the game never reads your phone, and nothing in the plan uses it.**
 
-The game splits each month's spending into six categories and works out how much is flexible. The margin around that figure narrows as months build up. Confidence stays low until a full year has been seen, because a few similar months can hide a festival season.
+There is some evidence for such data. In [one study](https://arxiv.org/abs/1712.05840v3), phone behaviour helped predict which borrowers of a South American telecom company would default. The riskiest fifth were 2.8 times as likely to default as the safest fifth. That may not hold in India.
 
-With real data, this could help in two ways:
-
-- **Asset management:** size the emergency fund from real needs, and see how much more could be invested.
-- **Credit scoring:** see whether spending is steady and leaves room for EMIs. Whether that predicts repayment would need testing.
-
-In India, the consent-based route for bank data is the [RBI's Account Aggregator framework](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12936). The customer has to agree, the consent states its purpose, and it can be withdrawn. Only firms regulated by a financial regulator can receive the data. A firm would still have to sort the transactions into categories itself. This project does not connect to any of it.
+With real bank data, the consent-based route in India is the [RBI's Account Aggregator framework](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12936). The customer has to agree, the consent states its purpose, and it can be withdrawn. This project does not connect to it.
 
 ## Could these signals help lending?
 
@@ -155,20 +145,20 @@ Nothing in this project is used to judge credit.
 
 ## Privacy and cost
 
-- Choices stay in the browser tab and disappear when it closes. There is no typing and no login.
-- For live AI replies, choices and scores go to Anthropic's API, and the first screen says so.
-- Live AI is limited to 50 plays a day and 15 replies a play. After that, visitors see insights and answers written by rules from their own figures, labelled "Worked out from your numbers".
+- Your answers stay in the browser tab, so a refresh does not lose them. Closing the tab clears them. There is no login.
+- For live AI replies, your choices, figures and anything you type go to Anthropic's API. The first screen says so, and asks you to leave out names and account details.
+- Live AI is limited to 50 plays a day and 20 replies a play. After that, the game still works, with text written by code. Typed answers are then left open, because nothing can read them.
 - If the store that counts plays is not connected, live AI stays off.
-- It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The estimate is $10 to $20 a month if every play is used. This has not been measured yet.
+- It uses Claude Haiku 5.5, a low-cost model, because code makes every decision. The cost has not been measured yet.
 - There is no limit per visitor, so one person could use up a day's plays.
 
 ## Limits
 
-- The incomes and prices are averages, so they can be far from one person's life. The sliders are there for that.
+- The first guesses are averages, so they can be far from one person's life.
 - Expected returns are assumptions, not forecasts. The fund mix is sensitive to them.
 - The chance of reaching a goal assumes normal markets. Real crashes are more common than that.
-- A crash and a boom always come. How fast markets recover, whether a fall follows the boom and whether the tip pays off all vary.
-- The simulation leaves out tax, fund costs and exit loads.
+- "Life happens" always brings the same five events. Shares rise 45% and later fall 38%, about as much as in early 2020. Anyone who holds no shares skips both.
+- It leaves out tax, fund costs and exit loads.
 - The score weights are judgment calls and have not been fitted to data.
 - In India, giving personal investment advice needs SEBI registration. [SEBI's rules](https://www.sebi.gov.in/sebi_data/attachdocs/aug-2026/1785912187595.pdf) also cover how to assess risk and disclose AI use. A real version would need legal review.
 
@@ -178,12 +168,10 @@ You need Node 22 or later.
 
 ```bash
 npm install
-npm run dev       # http://localhost:3000, with answers worked out by code
+npm run dev       # http://localhost:3000, with text written by code
 npm test
 npm run evaluate  # free: scores the eight test players
 ```
-
-Add `?seed=42` to the address to replay the same household and markets.
 
 **To turn on live AI,** copy `.env.example` to `.env.local` and fill in the API key and an Upstash Redis store. On Vercel, set `ANTHROPIC_API_KEY` and connect an Upstash Redis store to the project.
 
@@ -193,16 +181,17 @@ Add `?seed=42` to the address to replay the same household and markets.
 
 | Path | What it holds |
 |---|---|
-| `lib/questions.ts` | Every scene and its answers |
+| `lib/chat.ts` | Every chat question and its answers |
+| `lib/household.ts` | The guess at a month, and city prices |
 | `lib/goals.ts` | Goal costs and their sources |
-| `lib/household.ts` | The monthly budget |
-| `lib/portfolio.ts` | The fund mix and the chances |
-| `lib/signals.ts` | Simulated phone data |
+| `lib/experiments.ts` | The three games |
+| `lib/portfolio.ts` | The fund mix and the random markets |
 | `lib/profile.ts` | Scores, rules and the plan |
-| `lib/simulate.ts` | The ten years, month by month |
-| `lib/spending.ts` | Spending categories and confidence |
-| `lib/insights.ts` | The evidence behind each insight, and the ones code writes when live AI is off |
+| `lib/life.ts` | The two years of "Life happens", and rebalancing |
+| `lib/signals.ts` | Simulated phone data |
+| `lib/insights.ts` | The evidence behind each insight, and the ones code writes |
+| `lib/steps.ts` | What each AI step is told, and what code says instead |
 | `lib/advisor.ts` | The AI steps and their prompts |
 | `lib/figures.ts` | The check on AI writing |
 | `lib/limits.ts` | The daily limit |
-| `app/` | The game |
+| `app/` | The pages |
