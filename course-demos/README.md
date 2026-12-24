@@ -4,7 +4,9 @@ Two course projects from IIM Ahmedabad, each turned into one screen you can play
 
 ## How many real photos does an AI need?
 
-![Moving from AI-made to real training photos](docs/ships.gif)
+**[Play the demo](https://ai-projects-course-demos.vercel.app/ships)**
+
+[![Moving from AI-made to real training photos](docs/ships.gif)](https://ai-projects-course-demos.vercel.app/ships)
 
 Spotting ships in satellite photos needs hundreds of hand-labelled images. ChatGPT can make look-alikes cheaply, so how many real ones do you still need?
 
@@ -16,7 +18,9 @@ Spotting ships in satellite photos needs hundreds of hand-labelled images. ChatG
 
 ## Which mistakes should a bank make?
 
-![Changing the cut-off and the cost of a bad loan](docs/loans.gif)
+**[Play the demo](https://ai-projects-course-demos.vercel.app/loans)**
+
+[![Changing the cut-off and the cost of a bad loan](docs/loans.gif)](https://ai-projects-course-demos.vercel.app/loans)
 
 A lender can refuse good customers or approve bad loans. The right balance depends on what each mistake costs.
 
