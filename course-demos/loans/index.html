@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which mistakes should a bank make?</title>
+<meta name="description" content="Choose how many risky applicants to refuse, change what a bad loan costs, and watch the best cut-off move.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav><a href="/ships">Ships</a><a href="/loans" aria-current="page">Loans</a><a class="code" href="https://github.com/pratyushsaha/AI-Projects/tree/main/course-demos">Code</a></nav>
+<main id="loans">
+ <h1>A bank can’t avoid bad loans. <br>Which mistakes should it make?</h1>
+ <div class="two">
+  <section><h2>Rank 1,000 applicants by risk, then refuse the riskiest</h2><p class="soft cap">Share of struggling borrowers you catch</p>
+   <svg id="gain" role="img" aria-label="Share of struggling borrowers caught as more applicants are refused, for the model and for random picking"></svg>
+   <input type="range" id="cut" min="0" max="100" step="10" value="30" aria-label="Share of applicants refused">
+   <p><b id="ref"></b> <span id="lift"></span></p></section>
+  <section><h2>What each decision earns or loses</h2>
+   <div class="mx"><span></span><span>Would repay</span><span>Would struggle</span>
+    <b>Approve</b><div class="good"><b id="ag"></b><span id="agm"></span></div><div class="loss"><b id="ab"></b><span id="abm"></span></div>
+    <b>Refuse</b><div><b id="rg"></b><span>good customers lost</span></div><div><b id="rb"></b><span>bad loans avoided</span></div></div>
+   <div><label for="lgd">A bad loan loses <b id="lv"></b> of every ₹100 lent</label><input type="range" id="lgd" min="10" max="90" step="5" value="45"></div>
+   <p class="big"><b id="pf"></b><span id="ps"></span></p></section>
+ </div>
+ <p class="note">Assumed: every loan is ₹100, a good loan earns ₹10, and a bad one loses the amount you set (₹45 in our report). Measured: how many struggling borrowers the model finds, from 61,503 past applicants, scaled to 1,000. Data: Home Credit, via Kaggle.</p>
+</main>
+<footer>Course project, IIM Ahmedabad</footer>
+<script src="/loans/loans.js"></script>
+</body>
+</html>
