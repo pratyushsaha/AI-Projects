@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How many real photos does an AI need?</title>
+<meta name="description" content="Guess which satellite photo is real, then see how an AI does as you swap real training photos for ChatGPT ones.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav><a href="/ships" aria-current="page">Ships</a><a href="/loans">Loans</a><a class="code" href="https://github.com/pratyushsaha/AI-Projects/tree/main/course-demos">Code</a></nav>
+<main id="ships">
+ <div class="text" id="guess"><h1>One of these ships was made by ChatGPT. Which photo is real?</h1>
+  <p class="say" id="verdict">Pick a photo.</p><div><button id="next" hidden>Now train an AI on them</button></div></div>
+ <div class="sea" id="pairbox"><div class="pair"><button data-k="fake"><img alt="Satellite photo A of a cargo ship" src="/ships/photos/guess-ai.jpg"><span>Photo A</span></button><button data-k="real"><img alt="Satellite photo B of a cargo ship" src="/ships/photos/guess-real.jpg"><span>Photo B</span></button></div></div>
+ <div class="text" id="train" hidden><h1>How many real photos does an AI need?</h1>
+  <p>We taught an AI to spot ships using 800 photos, and swapped real ones for ChatGPT ones.</p>
+  <p class="big"><b id="err"></b>mistakes in every 1,000 tries at telling a ship photo from one without</p>
+  <div class="ctl"><div class="bars" id="bars"></div><div class="ticks" id="ticks"></div>
+  <input type="range" id="mix" min="0" max="9" step="1" value="5" aria-label="Share of real photos"><label for="mix">Share of real photos</label></div>
+  <p class="say" id="say"></p>
+ </div>
+ <div class="sea" id="wallbox" hidden><p class="count"><span id="nr"></span><span class="a" id="na"></span></p><div class="wall" id="wall"></div>
+ <p style="font-size:15px;opacity:.85">Photos: Ships in Satellite Imagery by R. Hammell, from Planet Labs images, CC BY-SA 4.0, cropped. AI-made photos: ChatGPT. Results are averages of five runs on 200 real test photos from two Californian bays.</p></div>
+</main>
+<footer>Course project, IIM Ahmedabad</footer>
+<script src="/ships/ships.js"></script>
+</body>
+</html>
