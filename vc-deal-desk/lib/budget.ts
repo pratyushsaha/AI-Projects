@@ -28,7 +28,7 @@ const SETTLE = `redis.call('INCRBY', KEYS[1], ARGV[1]) redis.call('INCRBY', KEYS
 
 const day = (now: Date) => new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 /** The address is turned into a code that can't be read back, and is forgotten after two days. */
-export const spendKeys = (ip: string, secret: string, now = new Date()) => [`deals:spend:${day(now)}`, `deals:spend:${day(now)}:${createHmac("sha256", secret).update(ip).digest("hex").slice(0, 24)}`];
+export const spendKeys = (ip: string, secret: string, now = new Date()) => [`deals:budget:${day(now)}`, `deals:budget:${day(now)}:${createHmac("sha256", secret).update(ip).digest("hex").slice(0, 24)}`];
 
 export const take = async (store: Store, keys: string[], dollars: number, limits: Limits) => String(await store.eval(TAKE, keys, [units(dollars), units(limits.everyone), units(limits.visitor), KEEP])) as "ok" | "everyone" | "visitor";
 /** Swaps the amount set aside for what the request really cost. */
