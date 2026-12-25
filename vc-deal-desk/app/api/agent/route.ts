@@ -1,11 +1,13 @@
 /** The only door to the AI. Checks the request, checks the budget, runs one step and keeps nothing from uploaded decks. */
 import Anthropic from "@anthropic-ai/sdk";
 import { Redis } from "@upstash/redis";
-import { MODEL, runStep, StepSchema } from "../../../lib/agents";
+import { MODEL, runStep, type StepInput, StepSchema } from "../../../lib/agents";
 import { memoryStore, RESERVE, SAMPLE_DAYS, sampleKey, settle, spendKeys, type Store, take } from "../../../lib/budget";
-import { INSTRUCTIONS } from "../../../lib/prompts";
+import { type AiAgent, INSTRUCTIONS } from "../../../lib/prompts";
 
 export const maxDuration = 300;
+
+const AGENT: Record<StepInput["step"], AiAgent> = { read: "reader", map: "researcher", score: "scorer", prep: "prep", review: "reviewer" };
 
 const has = (...names: string[]) => names.some((n) => process.env[n]);
 const local = process.env.NODE_ENV !== "production" ? memoryStore() : null;
@@ -26,7 +28,7 @@ export async function POST(request: Request) {
   // Samples are read from their text alone. A picture could be swapped, and the answer is shared with other visitors.
   const input = sample && step.step === "read" ? { ...step, pictures: [] } : step;
 
-  const saveAs = sampleKey(input, `${MODEL}\0${JSON.stringify(INSTRUCTIONS)}`);
+  const saveAs = sampleKey(input, `${MODEL}\0${INSTRUCTIONS[AGENT[step.step]]}`);
   if (sample) {
     const saved = await store.get(saveAs).catch(() => null);
     if (typeof saved === "string") return Response.json({ data: JSON.parse(saved) });
@@ -37,8 +39,8 @@ export async function POST(request: Request) {
   let real = 0;
   let finished = false;
   try {
-    const room = await take(store, keys, reserved, { everyone: dollars("DAILY_LIMIT_USD", 5), visitor: dollars("VISITOR_LIMIT_USD", 1.5) });
-    if (room !== "ok") return no(429, room === "visitor" ? "You’ve used today’s free AI reading. It resets at midnight, India time." : "Today’s shared AI budget is used up. It resets at midnight, India time.");
+    const room = await take(store, keys, reserved, { everyone: dollars("DAILY_LIMIT_USD", 5), visitor: dollars("VISITOR_LIMIT_USD", 3) });
+    if (room !== "ok") return no(429, room === "visitor" ? "You’ve reached today’s AI limit for one visitor. What has been read stays here, and the limit resets at midnight, India time." : "Today’s shared AI budget is used up. It resets at midnight, India time.");
   } catch {
     return no(503, "The spending limit couldn’t be checked, so nothing was sent to the AI.");
   }
@@ -50,6 +52,8 @@ export async function POST(request: Request) {
   } catch (error) {
     // Never log what was in the deck, only what went wrong.
     console.error(`${input.step} failed:`, error instanceof Anthropic.APIError ? `${error.name} ${error.status}` : error instanceof Error ? error.name : "unknown");
+    if (error instanceof Anthropic.APIError && /credit balance/i.test(error.message)) return no(503, "This site’s AI account is out of credit.");
+    if (error instanceof Anthropic.APIError && (error.status === 429 || error.status === 529)) return no(503, "The AI is busy. Try again in a minute.");
     return no(502, "The AI couldn’t finish this step.");
   } finally {
     // A request that broke halfway may still have cost something, so keep what was set aside.

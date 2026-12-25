@@ -1,18 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 import type { Choice } from "../lib/learn";
 import { calendarFile, gmailLink, googleCalendarLink, mailtoLink, type Mail, questionLists } from "../lib/handoff";
-import { afterCall, askText, checkedMarks, claimsNow, counted, CRITERION, mapKey, moneyFacts, nameOf, peersOf, placeOf, scoreOf, total } from "../lib/rules";
+import { afterCall, askText, checkedMarks, claimsNow, counted, CRITERION, mapKey, moneyFacts, nameOf, peersOf, scoreOf, total } from "../lib/rules";
 import { CRITERIA, type Criterion, type Deal, type Marks, type Outcome } from "../lib/types";
-import { download, Link, Meter, SHORT, STATUS } from "./bits";
+import { download, Link, Meter, rank, SHORT, STATUS } from "./bits";
 import { SAMPLE_CALL } from "./samples";
 import { load } from "./store";
 import type { DeskState } from "./use-desk";
 
 type Props = { deal: Deal; desk: DeskState; pictures: string[] };
-const TABS = ["Assessment", "Invite", "Call prep", "After the call"] as const;
+const TABS = ["Assess", "Invite", "Prepare", "After the call"] as const;
+type Tab = (typeof TABS)[number];
+/** What the button at the foot of each stage says. */
+const ONWARD: Record<Tab, string | null> = { Assess: "Next: invite the founder", Invite: "Next: prepare the call", Prepare: "Next: after the call", "After the call": null };
 
 export function Panel({ deal, desk, close }: { deal: Deal; desk: DeskState; close: () => void }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Assessment");
+  const choice = desk.choices.find((c) => c.deal === deal.id);
+  const decided = !!deal.outcome || choice?.pick === false;
+  const finished: Record<Tab, boolean> = { Assess: !!choice || !!deal.outcome, Invite: !!choice?.pick || !!deal.outcome, Prepare: !!deal.prep && !!deal.callAt, "After the call": !!deal.outcome };
+  const [tab, setTab] = useState<Tab>((!decided && TABS.find((t) => !finished[t])) || "Assess");
+  // Reading the assessment is all there is to do there, so moving on finishes it.
+  const done = { ...finished, Assess: finished.Assess || tab !== "Assess" };
+  const next = decided ? undefined : TABS.find((t) => !done[t] && t !== tab);
+  const box = useRef<HTMLElement>(null);
+  const go = (t: Tab) => {
+    setTab(t);
+    box.current?.scrollTo(0, 0);
+  };
   const [pictures, setPictures] = useState<string[]>([]);
   useEffect(() => {
     load<string[]>(`pictures:${deal.id}`)
@@ -25,7 +39,7 @@ export function Panel({ deal, desk, close }: { deal: Deal; desk: DeskState; clos
   const peers = peersOf(scored, desk.scored);
   const shared = { deal, desk, pictures };
   return (
-    <aside aria-label={scored.name}>
+    <aside ref={box} aria-label={scored.name}>
       <div className="top">
         <div className="title">
           <h2>{scored.name}</h2>
@@ -49,24 +63,33 @@ export function Panel({ deal, desk, close }: { deal: Deal; desk: DeskState; clos
             <dd>{reading.sells_to ?? "Not stated"}</dd>
           </div>
           <div>
-            <dt>{reading.sector ? SHORT[reading.sector] : "Peers"}</dt>
-            <dd>{peers.length ? `${placeOf(scored, desk.scored, desk.weights)} of ${peers.length + 1}` : "No peers yet"}</dd>
+            <dt>Rank in {reading.sector ? SHORT[reading.sector] : "sector"}</dt>
+            <dd>{rank(scored, desk.scored, desk.weights)?.concat(" decks") ?? "Nothing similar yet"}</dd>
           </div>
         </dl>
-        <div className="tabs" role="tablist">
-          {TABS.map((t) => (
-            <button key={t} role="tab" aria-selected={t === tab} onClick={() => setTab(t)}>
-              {t}
-            </button>
-          ))}
-        </div>
+      </div>
+      <div className="stages" role="tablist" aria-label="Stages of this deal">
+        {TABS.map((t, i) => (
+          <button key={t} role="tab" aria-selected={t === tab} className={done[t] ? "done" : t === next ? "next" : ""} onClick={() => go(t)}>
+            <i aria-hidden="true">{done[t] ? "✓" : i + 1}</i>
+            <span>{t}</span>
+            <small>{t === tab ? "You’re here" : done[t] ? "Done" : t === next ? "Up next" : "\u00a0"}</small>
+          </button>
+        ))}
       </div>
       <div role="tabpanel" className="body">
-        {tab === "Assessment" && <Assessment {...shared} marks={scored.marks} peers={peers.map((p) => p.name)} />}
+        {tab === "Assess" && <Assessment {...shared} marks={scored.marks} peers={peers.map((p) => p.name)} />}
         {tab === "Invite" && <Invite {...shared} />}
-        {tab === "Call prep" && <CallPrep {...shared} />}
+        {tab === "Prepare" && <CallPrep {...shared} />}
         {tab === "After the call" && <AfterCall {...shared} />}
       </div>
+      {ONWARD[tab] && choice?.pick !== false && (
+        <div className="onward">
+          <button className={tab === "Assess" || done[tab] ? "btn main" : "btn"} onClick={() => go(TABS[TABS.indexOf(tab) + 1])}>
+            {ONWARD[tab]}
+          </button>
+        </div>
+      )}
     </aside>
   );
 }
@@ -167,10 +190,15 @@ function Assessment({ deal, desk, pictures, marks, peers }: Props & { marks: Mar
   );
 }
 
+const NAME = "[Your name]";
+const BOOKING = "[your booking link]";
+const GAPS = [BOOKING, NAME];
+
 /** A message the associate can edit, then open in their own mail app. */
 function Letter({ start, onOpen, children }: { start: Mail; onOpen?: () => void; children?: React.ReactNode }) {
   const [mail, setMail] = useState(start);
   const [copied, setCopied] = useState(false);
+  const gaps = GAPS.filter((g) => mail.body.includes(g));
   const field = (name: keyof Mail) => ({ value: mail[name], onChange: (e: { target: { value: string } }) => setMail({ ...mail, [name]: e.target.value }) });
   return (
     <div className="letter">
@@ -188,12 +216,20 @@ function Letter({ start, onOpen, children }: { start: Mail; onOpen?: () => void;
       </label>
       {children}
       <div className="acts">
-        <a className="btn main" href={gmailLink(mail)} target="_blank" rel="noreferrer" onClick={onOpen}>
-          Open in Gmail
-        </a>
-        <a className="btn" href={mailtoLink(mail)} onClick={onOpen}>
-          Open in mail app
-        </a>
+        {gaps.length > 0 ? (
+          <button className="btn main" disabled>
+            Open in Gmail
+          </button>
+        ) : (
+          <>
+            <a className="btn main" href={gmailLink(mail)} target="_blank" rel="noreferrer" onClick={onOpen}>
+              Open in Gmail
+            </a>
+            <a className="btn" href={mailtoLink(mail)} onClick={onOpen}>
+              Open in mail app
+            </a>
+          </>
+        )}
         <button
           className="btn"
           onClick={() =>
@@ -206,7 +242,7 @@ function Letter({ start, onOpen, children }: { start: Mail; onOpen?: () => void;
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <p className="soft fine">It opens filled in. You press send.</p>
+      <p className="soft fine">{gaps.length > 0 ? `Fill in ${gaps.join(" and ")} first.` : "It opens filled in. You press send."}</p>
     </div>
   );
 }
@@ -218,13 +254,26 @@ function Invite({ deal, desk }: Props) {
   const [reason, setReason] = useState<Criterion | null>(choice?.reason ?? null);
   const decide = (pick: boolean) => desk.choose({ deal: deal.id, pick, reason } satisfies Choice);
   const company = nameOf(deal);
+  const booking = desk.booking.trim() && desk.booking.trim().replace(/^(?!https?:\/\/)/i, "https://");
   const start: Mail = {
     to: deal.reading?.contact_email ?? "",
     subject: `${company}: a first call?`,
-    body: `${hello(deal)}\n\nThank you for sharing the ${company} deck. I’d like to understand it better, and one question to start with: ${deal.card!.question}\n\nCould we speak for 30 minutes this week? ${desk.booking ? `Please pick a time that suits you: ${desk.booking}` : "Please send me two or three times that suit you."}\n\nBest,\n${desk.you || "[Your name]"}`,
+    body: `${hello(deal)}\n\nThank you for sharing the ${company} deck. I’d like to understand it better, and one question to start with: ${deal.card!.question}\n\nCould we speak for 30 minutes? Please pick any time that suits you here, and it will go straight into both our calendars:\n${booking || BOOKING}\n\nBest,\n${desk.you || NAME}`,
   };
   return (
     <>
+      <div className="two">
+        <label>
+          Your name
+          <input value={desk.you} onChange={(e) => desk.set({ you: e.target.value })} />
+        </label>
+        <label>
+          Your Calendly link
+          <input value={desk.booking} placeholder="calendly.com/you/30min" onChange={(e) => desk.set({ booking: e.target.value })} />
+        </label>
+      </div>
+      <p className="soft fine">Saved in this browser and used in every invite. When the founder picks a slot, Calendly puts the call in both calendars.</p>
+      <Letter key={`${desk.you}|${desk.booking}`} start={start} onOpen={() => decide(true)} />
       <fieldset>
         <legend>What decides it for you? This is optional, and it helps the tool learn.</legend>
         <div className="chips">
@@ -243,19 +292,8 @@ function Invite({ deal, desk }: Props) {
           ))}
         </div>
       </fieldset>
-      <div className="two">
-        <label>
-          Your name
-          <input value={desk.you} onChange={(e) => desk.set({ you: e.target.value })} />
-        </label>
-        <label>
-          Your booking link
-          <input value={desk.booking} placeholder="calendly.com/you/30min" onChange={(e) => desk.set({ booking: e.target.value })} />
-        </label>
-      </div>
-      <Letter key={`${desk.you}|${desk.booking}`} start={start} onOpen={() => decide(true)} />
       <div className="verdict">
-        <p role="status">{choice ? (choice.pick ? "Marked as invited." : "Passed. It stays in your list.") : "Not interested?"}</p>
+        <p role="status">{choice ? (choice.pick ? "Marked as invited. When they book, add the time in Prepare." : "Passed. It stays in your list.") : "Not interested?"}</p>
         {choice ? (
           <button className="link" onClick={() => desk.undo(deal.id)}>
             Undo
@@ -452,7 +490,7 @@ function AfterCall({ deal, desk, pictures }: Props) {
           </button>
         ))}
       </div>
-      {deal.outcome && <Letter key={deal.outcome} start={{ to: deal.reading?.contact_email ?? "", subject: `${nameOf(deal)}: thank you for today`, body: review.emails[deal.outcome].replace("[Your name]", desk.you || "[Your name]") }} />}
+      {deal.outcome && <Letter key={deal.outcome} start={{ to: deal.reading?.contact_email ?? "", subject: `${nameOf(deal)}: thank you for today`, body: review.emails[deal.outcome].replace(NAME, desk.you || NAME) }} />}
     </>
   );
 }

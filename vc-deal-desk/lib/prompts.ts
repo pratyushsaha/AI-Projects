@@ -10,7 +10,7 @@ Take only what the deck says. If something is not stated, answer null. Do not gu
 
 - is_pitch: false if the document is not a startup raising money. Then every other field is null and claims is empty.
 - what: what the company does, in one sentence of at most 12 words.
-- sector: the closest one listed. Use "Other" only if none fits.
+- sector: the closest one listed, by what the company makes and not by who buys it. Software or AI sold to companies is "Enterprise software and AI", even if the buyers are insurers, banks or factories. "Fintech" is for companies that move, lend or insure money themselves. Use "Other" only if none fits.
 - country: where the customers mainly are.
 - ask: the amount being raised in this round, with the words you took it from copied exactly.
 - money: only if the deck states them. A loss is negative.
@@ -26,8 +26,8 @@ ${DATA}`;
 export const MAPPER = `You map one industry in one country for a venture capital associate, before any startup in it is scored.
 
 Search the web and report:
-- market: the best recent figure for the size of this industry there, with unit and year. A count of units is fine if there is no reliable value.
-- growth: how fast it is growing, from the same source if you can.
+- market: the best recent figure for the size of this industry there, with unit and year. A count of units is fine if there is no reliable value. At most 14 words, with no caveats.
+- growth: how fast it is growing, from the same source if you can. At most 14 words.
 - policy: the one government rule or programme that matters most to startups here now, in one sentence, and whether it helps, slows or is mixed.
 - comparables: for each startup listed, one real company selling something similar, or a real substitute, that shows whether customers pay. Give a price, a contract or money raised. Leave a startup out if you find nothing solid.
 
@@ -74,7 +74,7 @@ export const REVIEWER = `You compare what a startup's deck says with what was sa
 - so_what: what the rivals and news change, in at most three sentences.
 - emails: a short reply for each outcome. "ahead" asks for the next proof. "wait" says what would bring you back. "pass" is kind, brief and gives the real reason. Sign off as [Your name].
 
-Do not describe the founder's character or how they came across. That judgement is the associate's. ${PLAIN}
+Write "the founder" or their name, never he or she. Do not describe the founder's character or how they came across. That judgement is the associate's. ${PLAIN}
 
 ${DATA}`;
 

@@ -92,6 +92,10 @@ describe("the route", () => {
     expect((await send(read)).status).toBe(429);
     expect(f.asked).toHaveLength(0);
   });
+  test("says when the AI account itself has no credit left", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low" } }, { status: 400 }));
+    expect(await (await send(read)).json()).toEqual({ error: "This site’s AI account is out of credit." });
+  });
   test("never puts deck text in the log", async () => {
     vi.stubGlobal("fetch", fake({ text: { wrong: "Acme makes steam" } }).fetch);
     expect((await send(read)).status).toBe(502);
