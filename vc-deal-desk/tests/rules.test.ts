@@ -9,6 +9,11 @@ describe("proof", () => {
     expect(slideOf("40 paying customers", 1, ["Steam", "We have  4 0 paying\ncustomers"])).toBe(2);
     expect(slideOf("50 paying customers", 2, d.slides)).toBe(0);
   });
+  test("accepts a figure quoted with its label on the next line, but not one joined to another figure's label", () => {
+    const slide = ["94%\nof the heat comes out as steam\n14 hours\nof steam from one charge"];
+    expect(slideOf("94% of the heat comes out as steam", 1, slide)).toBe(1);
+    expect(slideOf("94% of steam from one charge", 1, slide)).toBe(0);
+  });
   test("trusts the slide number when the slide is only a picture", () => expect(slideOf("₹12 crore", 2, ["Steam", ""])).toBe(2));
   test("drops a score that quotes words the deck doesn't have", () => expect(checkMark("team", mark(5, "ex-CEO of everything", 1), d, map, null)?.score).toBeNull());
   test("drops a score with no proof, unless it rests on research", () => {
