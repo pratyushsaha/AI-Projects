@@ -18,7 +18,7 @@ const maybe = z.number().nullable();
 export const ClaimSchema = z.object({
   id: text.describe("A, B, C and so on"),
   slide: z.number().int(),
-  quote: text.describe("Copied exactly from one line of the slide"),
+  quote: text.describe("The whole claim, copied exactly from the slide's text, with its number and what the number counts"),
   status: z.enum(STATUSES),
   note: text,
   sum: z.object({ a: z.number(), b: z.number(), stated: z.number() }).nullable().describe("Two numbers on the slide that should multiply to a stated total, in single units of money"),
