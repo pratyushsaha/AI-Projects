@@ -1,0 +1,70 @@
+# Deal desk
+
+Upload pitch decks, and find out who to meet first and what to ask them.
+
+It is built around a venture capital associate's day, for decks that come in by email.
+
+| Step | What you do | What the tool does |
+|---|---|---|
+| 1. Decks arrive | Drop in the PDFs | Fills in a CRM row for each: sector, stage, who they sell to, amount raising |
+| 2. Sorting | Look at three suggestions | Researches each industry, then scores startups against others like them |
+| 3. Inviting | Edit the email and press send | Drafts it with your booking link, and opens it in Gmail or your mail app |
+| 4. Before the call | Pick a time | Writes a brief and questions. The calendar file reminds you 30 minutes before with all of them, and 15 minutes before with only the must-asks |
+| 5. After the call | Paste the transcript | Shows which claims were overstated, understated or backed up, with the founder's words |
+| 6. Deciding | Score the founders and choose | Adds rivals and news with links, updates the score, and drafts the reply |
+
+No deck to hand? There are six samples and one sample call. Those companies are made up.
+
+## Who does what
+
+- **AI reads, searches and writes.** Five agents, each with one job: Reader, Researcher, Scorer, Call prep and Call reviewer. Their full instructions are on the "How it works" page.
+- **Code checks and counts.** It confirms each quote is on the slide, redoes the sums, ranks the startups and learns your preferences.
+- **You decide.** Your score for the founders replaces the AI's. Nothing is sent until you send it.
+
+## How the score works
+
+Each startup gets 0 to 5 on seven things: problem, founding team, willingness to pay, switching costs and moat, government stance, low risk and, from Series A, financial performance.
+
+- **The industry comes first.** Market size, growth and government stance are looked up before any startup is scored.
+- **Like is compared with like.** Peers share an industry, a country and a rough stage. A seed battery company is never ranked against a Series A software one.
+- **No proof, no score.** A mark needs words from the deck, or a source from the research. Without one it shows as unknown and counts as 2, so leaving something out never helps.
+- **It learns from you.** All seven start equal. When you invite or pass, the weights move a few points towards what set that startup apart from its peers. Every change is explained, and you can undo it or set a weight yourself.
+- **It keeps showing you something else.** The third suggestion ignores what it has learned, so it can't quietly hide a type of founder you haven't picked before.
+
+## Choices I made
+
+| Choice | Why | What it costs |
+|---|---|---|
+| Learning is simple arithmetic | A few dozen decisions are too few to train a model, and you can see why a weight moved | It can't pick up subtle patterns |
+| Results stay in your browser | Decks are confidential, so there is no database to leak | You can't share a list with a colleague |
+| Email and calendar open filled in, with no sign-in | It works on day one, and nothing goes out by mistake | You press send yourself, and it can't read your inbox |
+| Five separate agents | Each can be checked at the point it hands over | More calls than one big prompt |
+| No summary of how founders "came across" | An AI reading a transcript can't judge that fairly | You have to write it |
+
+## What it can't do
+
+- It can be wrong. The scores are a first sort and not investment advice.
+- A deck with no peers in the list gets a score but no real comparison, and the tool says so.
+- On slides that are only a picture, code can't check the quote. It keeps the AI's slide number, so you can look yourself.
+- It reads up to 30 slides a deck and 12 decks at a time.
+
+## Your decks
+
+The PDF is opened in your browser. The text and a picture of each slide go through this site's server to Claude, Anthropic's AI, and the server keeps no copy. Anthropic has its own rules on how long it holds requests. Don't upload a deck you aren't allowed to share.
+
+A deck can also contain hidden instructions for an AI. One of the samples does. The agents are told to ignore such lines, the tool shows them to you, and any score that quotes one is dropped.
+
+## Run it
+
+You need Node 22 or later and a [Claude API key](https://platform.claude.com/).
+
+```bash
+npm install
+cp .env.example .env.local   # add your key
+npm run dev
+npm test
+```
+
+To put it online with Vercel, set the root directory to `vc-deal-desk`, add `ANTHROPIC_API_KEY`, and connect an Upstash Redis database. Redis holds the spending counters and the saved answers for the samples. By default everyone together can use $5 a day and one visitor $1.50. Change that with `DAILY_LIMIT_USD` and `VISITOR_LIMIT_USD`.
+
+Built with Next.js, TypeScript and Claude Opus 5.6.

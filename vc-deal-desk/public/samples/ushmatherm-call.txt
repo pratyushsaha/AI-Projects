@@ -1,0 +1,53 @@
+Sample call. Ushmatherm is a made-up company, and so is this conversation.
+
+Investor: Thanks for making the time, Raghav. Can we start with the pilot? Is it running in a factory today?
+
+Raghav Solanki: Not in a factory, no. It's in our own shed in Hinjewadi. It has made steam for about 380 hours in total since April. The first factory unit goes into the dye house in Surat in February.
+
+Investor: The deck says 94% of the heat comes out as steam. How did you measure that?
+
+Raghav Solanki: That's the best run. Full charge, and we discharged straight away, so nothing sat overnight. If you hold the heat for ten or twelve hours, which is how a customer would really use it, we see 86 to 88.
+
+Investor: Has anyone outside the company checked it?
+
+Raghav Solanki: Not yet. We've booked a test at a government lab in March. I can send you our raw logs before that.
+
+Investor: You mention three signed customers. What did they sign?
+
+Raghav Solanki: They're letters of intent. The Surat dye house has also paid a deposit, eleven lakhs. The other two haven't paid anything. The dairy wants to see Surat working first, which is fair.
+
+Investor: What happens on a dye house's bill today?
+
+Raghav Solanki: The one in Surat paid one crore ninety last year for coal and some furnace oil. I have twelve months of their bills, they let me share them with the names covered. What we left out of the deck is that their pollution board notice says they must stop using coal by the end of 2027. So they have to change something anyway.
+
+Investor: That's more important than the saving. Are others in the same position?
+
+Raghav Solanki: In that cluster we know of at least 26 units with the same notice. Two of them called us, we didn't call them.
+
+Investor: And the power? Your table has fuel at 1,540 rupees a tonne of steam.
+
+Raghav Solanki: That assumes the factory buys solar power at about two rupees thirty. If they take normal grid power at night it doesn't work, we'd be dearer than coal. So we need the solar contract to go with every unit.
+
+Investor: Who arranges that?
+
+Raghav Solanki: Farhan. He has done it for rooftop solar, but not for a supply contract like this one. We're talking to two developers. Nothing is signed.
+
+Investor: The unit costs 2.1 crore today. How sure are you about 1.5?
+
+Raghav Solanki: The bricks and the steel shell are most of it. We have a written quote for the bricks at ten units that takes out thirty lakhs. The rest I'm assuming from volume, I don't have quotes for it.
+
+Investor: What stops a boiler maker from copying this?
+
+Raghav Solanki: The brick mix. Ordinary bricks crack after a few hundred cycles when you heat them this fast. Ishita's have done 1,100 without a crack. The patents are filed, they aren't granted yet.
+
+Investor: Slide 6 says the market is 6.75 lakh crore. 45,000 boilers at 1.5 crore each gives me something much smaller.
+
+Raghav Solanki: Yes, you're right, that's our mistake. It's 67,500 crore. We'll correct it.
+
+Investor: No problem. Last one, what would make you stop?
+
+Raghav Solanki: If Surat runs for six months and the bricks crack, or we can't get power under three rupees. Then this doesn't work, and I'd say so.
+
+Investor: Thank you. Could you send the logs, the letters and the bills with the names covered?
+
+Raghav Solanki: I'll send them tonight.
