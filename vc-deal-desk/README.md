@@ -15,12 +15,19 @@ It is built around a venture capital associate's day, for decks that come in by 
 | 5. After the call | Paste the transcript | Shows which claims were overstated, understated or backed up, with the founder's words |
 | 6. Deciding | Score the founders and choose | Adds rivals and news with links, updates the score, and drafts the reply |
 
-No deck to hand? There are six samples and one sample call. Those companies are made up.
+No deck to hand? There are six samples and one sample call. Those companies are made up, and so are their arrival dates.
+
+## Keeping up with a busy week
+
+- **Today** lists what to do in order: calls, calls to write up, decisions, invites with no reply, then decks to review.
+- **Nobody gets buried.** The best scores come first, but once a deck has waited three days, the oldest one gets its own card. You can also sort the list by waiting time.
+- **Status keeps up.** Half an hour after a call starts, it asks for the transcript. Three days after an invite with no call booked, it drafts a nudge. It can't see your inbox, so mark an invite you sent another way.
+- **An updated deck replaces the old one.** It keeps your progress and shows what changed: the score, the amount raising, the figures, and claims that are new or gone. If you had passed or were waiting, the deal comes back to review. If two companies only share a name, you can keep both.
 
 ## Who does what
 
 - **AI reads, searches and writes.** Five agents, each with one job: Reader, Researcher, Scorer, Call prep and Call reviewer. Their full instructions are on the "How it works" page.
-- **Code checks and counts.** It confirms each quote is on the slide, redoes the sums, ranks the startups and learns your preferences.
+- **Code checks and counts.** It confirms each quote is on the slide, redoes the sums, ranks the startups, keeps each status up to date and learns your preferences.
 - **You decide.** Your score for the founders replaces the AI's. Nothing is sent until you send it.
 
 ## How the score works
@@ -42,6 +49,18 @@ Each startup gets 0 to 5 on seven things: problem, founding team, willingness to
 | Email and calendar open filled in, with no sign-in | It works on day one, and nothing goes out by mistake | You press send yourself, copy the booked time over, and it can't read your inbox |
 | Five separate agents | Each can be checked at the point it hands over | More calls than one big prompt |
 | No summary of how founders "came across" | An AI reading a transcript can't judge that fairly | You have to write it |
+
+## Which model does what
+
+| Agent | Model | Why |
+|---|---|---|
+| Reader | Claude Sonnet 5.6 | Code checks every quote and sum it returns |
+| Researcher | Claude Haiku 5.5 | Most of the cost is reading web pages, and code checks each link came from its search |
+| Scorer | Claude Opus 5.6 | This is the judgement you rely on |
+| Call prep | Claude Sonnet 5.6 | A draft you read and edit |
+| Call reviewer | Claude Opus 5.6 | It has to notice what a founder didn't quite say |
+
+To change one, add a setting such as `READER_MODEL` with the new model's id in Vercel, then redeploy. Research about an industry is looked up once and shared for 30 days. It is asked for by industry and country alone, so nothing from a deck is in it.
 
 ## What it can't do
 
@@ -71,4 +90,4 @@ npm test
 
 To put it online with Vercel, set the root directory to `vc-deal-desk`, add `ANTHROPIC_API_KEY`, and connect an Upstash Redis database. Redis holds the spending counters and the saved answers for the samples. By default everyone together can use $5 a day and one visitor $3. Change that with `DAILY_LIMIT_USD` and `VISITOR_LIMIT_USD`.
 
-Built with Next.js, TypeScript and Claude Opus 5.6.
+Built with Next.js, TypeScript and Claude.

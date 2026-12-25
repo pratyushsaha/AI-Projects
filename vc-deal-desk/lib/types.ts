@@ -103,4 +103,10 @@ export type Deal = {
   ownTeamScore: number | null;
   notes: string;
   outcome: Outcome | null;
+  /** When the invite, or the last nudge, was opened to send. */
+  invitedAt: number | null;
+  /** The older deck from the same company that this one replaced. */
+  previous: Deal | null;
+  /** The associate said this is not the same company as another with its name. */
+  separate: boolean;
 };

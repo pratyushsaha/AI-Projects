@@ -12,7 +12,8 @@ const PAGES = ["Deals", "What counts for me", "How it works"] as const;
 export function App({ instructions }: { instructions: Record<AiAgent, string> }) {
   const desk = useDesk();
   const [page, setPage] = useState<(typeof PAGES)[number]>("Deals");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ id: string; time: number } | null>(null);
+  const openId = opened?.id ?? null;
   const [dragging, setDragging] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
   const deal = desk.deals.find((d) => d.id === openId);
@@ -65,11 +66,11 @@ export function App({ instructions }: { instructions: Record<AiAgent, string> })
             </button>
           </p>
         )}
-        {desk.ready && page === "Deals" && <Deals desk={desk} open={setOpenId} openId={openId} choose={() => chooser.current?.click()} />}
+        {desk.ready && page === "Deals" && <Deals desk={desk} open={(id) => setOpened({ id, time: Date.now() })} openId={openId} choose={() => chooser.current?.click()} />}
         {page === "What counts for me" && <Weights desk={desk} />}
         {page === "How it works" && <About instructions={instructions} desk={desk} />}
       </main>
-      {showPanel && <Panel key={deal.id} deal={deal} desk={desk} close={() => setOpenId(null)} />}
+      {showPanel && <Panel key={`${deal.id} ${opened?.time}`} deal={deal} desk={desk} close={() => setOpened(null)} />}
       <input
         ref={chooser}
         type="file"

@@ -65,13 +65,6 @@ const details = (call: Invite) => `${call.brief}\n\nDon't leave without:\n${call
 export const googleCalendarLink = (call: Invite) =>
   `https://calendar.google.com/calendar/render?${query({ action: "TEMPLATE", text: `Call with ${call.company}`, dates: `${stamp(call.at)}/${stamp(new Date(call.at.getTime() + CALL_MINUTES * 60_000))}`, details: details(call) })}`;
 
-export const statusText = (deal: Deal, pick: boolean | undefined) => {
-  if (deal.outcome) return { ahead: "Moving ahead", wait: "Waiting", pass: "Passed" }[deal.outcome];
-  if (pick === false) return "Passed";
-  if (deal.callAt) return `Call ${new Date(deal.callAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
-  return pick ? "Invited" : "To review";
-};
-
 /** Opens in Excel or Google Sheets, and most CRMs can import it. */
 export function csv(deals: Deal[], scored: Scored[], weights: Weights, status: (d: Deal) => string): string {
   // A leading = + - or @ would run as a formula in a spreadsheet.
