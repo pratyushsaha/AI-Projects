@@ -190,7 +190,7 @@ export function Deals({ desk, open, openId, choose }: Props) {
             </tbody>
           </table>
         </div>
-        <p className="soft fine note">Decks are ranked by score, only against others in the same sector, country and stage: early (up to seed) or growth (Series A onwards).{desk.deals.some((d) => d.sample) && " The sample decks have made-up arrival dates."}</p>
+        <p className="soft fine note">Decks are ranked by score, only against others in the same sector, country and stage: early (up to seed) or growth (Series A onwards).{desk.deals.some((d) => d.sample) && " The sample decks show saved AI answers and made-up arrival dates. Your own decks are read live."}</p>
       </section>
 
       {maps.length > 0 && (
@@ -275,7 +275,7 @@ const Empty = ({ desk, choose }: Pick<Props, "desk" | "choose">) => (
       <button className="link" disabled={desk.opening} onClick={() => desk.addSamples()}>
         {desk.opening ? "Opening the decks" : "Try it with six sample decks"}
       </button>
-      <span className="soft"> from made-up companies.</span>
+      <span className="soft"> from made-up companies, with saved AI answers.</span>
     </p>
     <p className="soft fine">Decks are saved only in this browser. The slides are sent to Claude, Anthropic’s AI, to be read. Don’t add a deck you aren’t allowed to share.</p>
   </div>

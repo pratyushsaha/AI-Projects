@@ -34,8 +34,8 @@ export const take = async (store: Store, keys: string[], dollars: number, limits
 /** Swaps the amount set aside for what the request really cost. */
 export const settle = (store: Store, keys: string[], reserved: number, real: number) => store.eval(SETTLE, keys, [units(real) - units(reserved)]);
 
-/** Answers for the made-up sample decks are kept, so most visitors cost nothing. Uploaded decks are never kept. */
-export const sampleKey = (input: unknown, version: string) => `deals:sample:${createHash("sha256").update(`${version}\0${JSON.stringify(input)}`).digest("hex")}`;
+/** Answers for the made-up sample decks are kept, so visitors who try them cost nothing. Uploaded decks are never kept. */
+export const sampleKey = (input: unknown, version = "") => `deals:sample:${createHash("sha256").update(`${version}\0${JSON.stringify(input)}`).digest("hex")}`;
 export const SAMPLE_DAYS = 60 * 86_400;
 /** Research about an industry holds nothing from any deck, so it is shared for a month. */
 export const mapKeyFor = (sector: string, country: string, version: string) => `deals:industry:${createHash("sha256").update(`${version}\0${sector}\0${country.trim().toLowerCase()}`).digest("hex")}`;

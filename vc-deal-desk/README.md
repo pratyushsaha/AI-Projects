@@ -15,7 +15,7 @@ It is built around a venture capital associate's day, for decks that come in by 
 | 5. After the call | Paste the transcript | Shows which claims were overstated, understated or backed up, with the founder's words |
 | 6. Deciding | Score the founders and choose | Adds rivals and news with links, updates the score, and drafts the reply |
 
-No deck to hand? There are six samples and one sample call. Those companies are made up, and so are their arrival dates.
+No deck to hand? There are six samples and one sample call. The companies and their arrival dates are made up, and the AI's answers about them were saved earlier, so they work even when the site has no AI credit. Your own decks are read live.
 
 ## Keeping up with a busy week
 
@@ -75,7 +75,7 @@ The PDF is opened in your browser. The text and a picture of each slide go throu
 
 A deck can also contain hidden instructions for an AI. One of the samples does. The agents are told to ignore such lines, the tool shows them to you, and any score that quotes one is dropped.
 
-A deck is only paid for once. Add the same file again and the saved result is used, even if you removed it in between. Answers for the sample decks are shared between all visitors for 60 days.
+A deck is only paid for once. Add the same file again and the saved result is used, even if you removed it in between. Answers for the sample decks are stored in the app, in `lib/saved-samples.json`.
 
 ## Run it
 
@@ -88,6 +88,8 @@ npm run dev
 npm test
 ```
 
-To put it online with Vercel, set the root directory to `vc-deal-desk`, add `ANTHROPIC_API_KEY`, and connect an Upstash Redis database. Redis holds the spending counters and the saved answers for the samples. By default everyone together can use $5 a day and one visitor $3. Change that with `DAILY_LIMIT_USD` and `VISITOR_LIMIT_USD`.
+After changing the agents' instructions or a sample deck, replace the contents of `lib/saved-samples.json` with `{}`, run `SAVE_SAMPLES=1 npm run dev` and click through the samples, the call prep and the sample call for Ushmatherm. That asks the AI again and fills the file.
+
+To put it online with Vercel, set the root directory to `vc-deal-desk`, add `ANTHROPIC_API_KEY`, and connect an Upstash Redis database. Redis holds the spending counters, shared industry research, and any sample answer that isn't stored in the app. By default everyone together can use $0.75 a day and one visitor $0.50. Change that with `DAILY_LIMIT_USD` and `VISITOR_LIMIT_USD`.
 
 Built with Next.js, TypeScript and Claude.
