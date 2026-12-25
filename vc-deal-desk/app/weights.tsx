@@ -17,8 +17,8 @@ function reason(step: Step) {
   const { pick, reason } = step.choice;
   const name = (c: Criterion) => CRITERION[c].short;
   if (reason && up) return `You said ${name(reason)} decided it, so it counts for ${points(up.d)} more.`;
-  const parts = [up && `It is ${pick ? "stronger" : "weaker"} than its peers on ${name(up.c)}, so that counts for ${points(up.d)} more.`, down && `It is ${pick ? "weaker" : "stronger"} on ${name(down.c)}, so that counts for ${points(down.d)} less.`].filter(Boolean);
-  return parts.join(" ") || "Nothing moved, because there was no clear difference from its peers.";
+  const parts = [up && `It is ${pick ? "stronger" : "weaker"} than similar decks on ${name(up.c)}, so that counts for ${points(up.d)} more.`, down && `It is ${pick ? "weaker" : "stronger"} on ${name(down.c)}, so that counts for ${points(down.d)} less.`].filter(Boolean);
+  return parts.join(" ") || "Nothing moved, because there was no clear difference from similar decks.";
 }
 
 export function Weights({ desk }: { desk: DeskState }) {

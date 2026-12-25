@@ -39,12 +39,10 @@ export const About = ({ instructions, desk }: { instructions: Record<AiAgent, st
     <section className="notes">
       <div>
         <h2>Your decks</h2>
-        <p>The PDF is opened in your browser and stays there. Its slides are sent to Claude to be read, and this site keeps no copy. Anthropic may hold requests for up to 30 days under its own terms. Your choices, notes and transcripts are saved in this browser too.</p>
-        {desk.deals.length > 0 && (
-          <button className="btn" disabled={desk.busy} onClick={desk.clear}>
-            Delete everything from this browser
-          </button>
-        )}
+        <p>The PDF is opened in your browser and stays there. Its slides are sent to Claude to be read, and this site keeps no copy. Anthropic may hold requests for up to 30 days under its own terms. Your choices, notes and transcripts are saved in this browser too. If you remove a deck, what the AI found is kept here, so adding it again costs nothing.</p>
+        <button className="btn" disabled={desk.busy} onClick={desk.clear}>
+          Delete everything from this browser
+        </button>
       </div>
       <div>
         <h2>What it can’t do yet</h2>

@@ -9,7 +9,7 @@ I build them all the same way. First I map how the job is done today. Then I loo
 | [Behavioural robo-advisor](#behavioural-robo-advisor) | How do people really behave with risk? | [Try it](https://roboadvisor-eight.vercel.app/) |
 | [Real or AI-made photos?](#real-or-ai-made-photos) | How much real data does an AI need? | [Try it](https://ai-projects-course-demos.vercel.app/ships) |
 | [Loan decisions](#loan-decisions) | Which mistakes should a bank make? | [Try it](https://ai-projects-course-demos.vercel.app/loans) |
-| [Deal desk](#deal-desk) | Which founder should a VC meet first? | [Read more](vc-deal-desk) |
+| [Deal desk](#deal-desk) | Which founder should a VC meet first? | [Try it](https://ai-projects-rwch.vercel.app/) |
 | [Payment reconciliation agent](#payment-reconciliation-agent) | Where did the missing money go? | [Try it](https://ai-projects-sand-two.vercel.app/) |
 
 ## Behavioural robo-advisor
@@ -72,7 +72,7 @@ Photos: [Ships in Satellite Imagery](https://www.kaggle.com/datasets/rhammell/sh
 
 **Where AI fits.** Five AI agents read, search and write. Code checks that every quote is really in the deck, does the sums and the ranking, and learns what you care about from who you invite. You judge the founders, and you press send.
 
-**[Read more](vc-deal-desk)**
+**[Try it](https://ai-projects-rwch.vercel.app/)** · [Read more](vc-deal-desk)
 
 ## Payment reconciliation agent
 

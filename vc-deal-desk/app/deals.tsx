@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { csv, statusText } from "../lib/handoff";
-import { askText, mapKey, nameOf, peersOf, placeOf, scoreOf, topPicks } from "../lib/rules";
+import { askText, mapKey, nameOf, scoreOf, topPicks } from "../lib/rules";
 import { type Deal, SECTORS, STAGES } from "../lib/types";
-import { download, Link, SHORT, working } from "./bits";
+import { download, Link, rank, sentence, SHORT, working } from "./bits";
 import type { DeskState } from "./use-desk";
 
 type Props = { desk: DeskState; open: (id: string) => void; openId: string | null; choose: () => void };
@@ -13,15 +13,6 @@ const FACETS: Facet[] = [
   { name: "Stage", of: (d) => d.reading?.stage ?? null, order: [...STAGES] },
   { name: "Sells to", of: (d) => d.reading?.sells_to ?? null, order: ["Businesses", "Consumers", "Governments"] },
 ];
-
-/** Adds up asks in one currency at a time. Exchange rates move, so it doesn't convert. */
-function raising(deals: Deal[]) {
-  const asks = deals.map((d) => d.reading?.ask);
-  const sum = (unit: string) => asks.reduce((a, x) => a + (x?.unit === unit ? x.amount : 0), 0);
-  const crore = sum("INR crore") + sum("INR lakh") / 100;
-  const parts = [crore ? `₹${crore.toLocaleString("en-IN", { maximumFractionDigits: 1 })} Cr` : "", sum("USD million") ? `$${sum("USD million")}M` : ""].filter(Boolean);
-  return { total: parts.join(" + ") || "None yet", missing: deals.filter((d) => d.reading && !d.reading.ask).length };
-}
 
 export function Deals({ desk, open, openId, choose }: Props) {
   const [filter, setFilter] = useState<Record<string, string>>({});
@@ -37,7 +28,6 @@ export function Deals({ desk, open, openId, choose }: Props) {
     const [x, y] = [score(a), score(b)];
     return (y ? scoreOf(y, desk.weights) : -1) - (x ? scoreOf(x, desk.weights) : -1);
   });
-  const money = raising(desk.deals);
   const read = desk.deals.filter((d) => d.reading);
   const maps = [...new Set(shown.filter((d) => d.reading).map((d) => mapKey(d.reading!)))].filter((k) => desk.maps[k]);
 
@@ -57,13 +47,6 @@ export function Deals({ desk, open, openId, choose }: Props) {
 
       {read.length > 0 && (
         <section className="strip" aria-label="Pipeline at a glance">
-          <div>
-            <h2>Raising</h2>
-            <p className="figure">{money.total}</p>
-            <p className="soft">
-              {read.length} {read.length === 1 ? "deck" : "decks"} read{money.missing > 0 && `, ${money.missing} with no amount`}
-            </p>
-          </div>
           {FACETS.map((f) => (
             <div key={f.name}>
               <h2>{f.name}</h2>
@@ -97,7 +80,8 @@ export function Deals({ desk, open, openId, choose }: Props) {
           <h2>Meet these first</h2>
           <div className="picks">
             {picks.map(({ deal: s, secondLook }) => {
-              const peers = peersOf(s, desk.scored).length;
+              const place = rank(s, desk.scored, desk.weights);
+              const sector = s.reading.sector ? SHORT[s.reading.sector] : "its sector";
               return (
                 <button key={s.id} className="pick" aria-pressed={openId === s.id} onClick={() => open(s.id)}>
                   <span className="name">
@@ -106,7 +90,7 @@ export function Deals({ desk, open, openId, choose }: Props) {
                   </span>
                   <span className="soft">{s.reading.what}</span>
                   <span>{s.deal.card?.for}</span>
-                  <span className="tag">{secondLook && desk.choices.length > 0 ? "A second look, outside your usual picks" : peers ? `${placeOf(s, desk.scored, desk.weights)} of ${peers + 1} among its peers` : "No peers to compare with yet"}</span>
+                  <span className="tag">{secondLook && desk.choices.length > 0 ? "A second look, outside your usual picks" : place ? `Ranked ${place} in ${sector}` : `Nothing similar in ${sector} to rank it against`}</span>
                 </button>
               );
             })}
@@ -132,14 +116,13 @@ export function Deals({ desk, open, openId, choose }: Props) {
                 <th>Stage</th>
                 <th className="r">Raising</th>
                 <th className="r">Score</th>
-                <th>Peers</th>
+                <th>Rank in sector</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
               {sorted.map((d) => {
                 const s = score(d);
-                const peers = s ? peersOf(s, desk.scored).length : 0;
                 const going = working(d);
                 return (
                   <tr key={d.id} className={openId === d.id ? "on" : ""}>
@@ -156,7 +139,7 @@ export function Deals({ desk, open, openId, choose }: Props) {
                     <td>{d.reading && (d.reading.stage ?? "Not stated")}</td>
                     <td className="r">{d.reading && askText(d.reading.ask)}</td>
                     <td className="r">{s && scoreOf(s, desk.weights).toFixed(1)}</td>
-                    <td>{s && (peers ? `${placeOf(s, desk.scored, desk.weights)} of ${peers + 1}` : "None yet")}</td>
+                    <td>{s && (rank(s, desk.scored, desk.weights) ?? "Nothing similar yet")}</td>
                     <td>
                       {d.step === "failed" ? (
                         <span className="failed">
@@ -180,6 +163,7 @@ export function Deals({ desk, open, openId, choose }: Props) {
             </tbody>
           </table>
         </div>
+        <p className="soft fine note">Decks are ranked by score, only against others in the same sector, country and stage: early (up to seed) or growth (Series A onwards).</p>
       </section>
 
       {maps.length > 0 && (
@@ -192,7 +176,7 @@ export function Deals({ desk, open, openId, choose }: Props) {
                 <article key={k}>
                   <h3>{k}</h3>
                   <p>
-                    {m.market}. {m.growth}. <Link source={m.market_source} />
+                    {sentence(m.market)} {sentence(m.growth)} <Link source={m.market_source} />
                   </p>
                   <p>
                     <b>Government {m.stance.toLowerCase() === "mixed" ? "is mixed" : m.stance.toLowerCase()}.</b> {m.policy} <Link source={m.policy_source} />
@@ -219,8 +203,8 @@ const Empty = ({ desk, choose }: Pick<Props, "desk" | "choose">) => (
     </div>
     <p>
       No deck to hand?{" "}
-      <button className="link" onClick={() => desk.addSamples()}>
-        Try it with six sample decks
+      <button className="link" disabled={desk.opening} onClick={() => desk.addSamples()}>
+        {desk.opening ? "Opening the decks" : "Try it with six sample decks"}
       </button>
       <span className="soft"> from made-up companies.</span>
     </p>

@@ -68,7 +68,7 @@ export const googleCalendarLink = (call: Invite) =>
 export const statusText = (deal: Deal, pick: boolean | undefined) => {
   if (deal.outcome) return { ahead: "Moving ahead", wait: "Waiting", pass: "Passed" }[deal.outcome];
   if (pick === false) return "Passed";
-  if (deal.callAt) return `Call ${new Date(deal.callAt).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
+  if (deal.callAt) return `Call ${new Date(deal.callAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
   return pick ? "Invited" : "To review";
 };
 

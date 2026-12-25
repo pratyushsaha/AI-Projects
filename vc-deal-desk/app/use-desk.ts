@@ -15,6 +15,12 @@ const MOST_AT_ONCE = 12;
 const READ_TOGETHER = 3;
 const SCORE_TOGETHER = 6;
 
+/** What the AI worked out about a deck. Kept after the deck is removed, so adding it again costs nothing. */
+type Past = Pick<Deal, "reading" | "comparable" | "card" | "prep">;
+const pastKey = (id: string) => `past:${id}`;
+/** The same file always gets the same id. */
+const fileId = async (data: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 async function agent<T>(body: StepInput, sample: boolean): Promise<T> {
@@ -39,6 +45,9 @@ export function useDesk() {
   // The steps below run for minutes, so they need the latest state and not the one they started with.
   const now = useRef(desk);
   const queue = useRef(Promise.resolve());
+  // Opening a PDF takes a moment, so a second click must not start the samples again.
+  const opening = useRef(false);
+  const [opened, setOpened] = useState(0);
 
   const change = useCallback((f: (d: Desk) => Desk) => {
     now.current = f(now.current);
@@ -52,7 +61,8 @@ export function useDesk() {
     load<Desk>("desk")
       .then((saved) => {
         if (!saved) return;
-        const deals = saved.deals.map((d) => (d.step === "ready" || d.step === "failed" ? d : { ...d, step: "failed" as const, error: "The page was closed before this finished." }));
+        const once = saved.deals.filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
+        const deals = once.map((d) => (d.step === "ready" || d.step === "failed" ? d : { ...d, step: "failed" as const, error: "The page was closed before this finished." }));
         now.current = { ...EMPTY, ...saved, deals };
         setDesk(now.current);
       })
@@ -124,19 +134,31 @@ export function useDesk() {
   const add = async (files: { name: string; data: () => Promise<ArrayBuffer>; sample?: string }[]) => {
     setNotice(files.length > MOST_AT_ONCE ? `Only the first ${MOST_AT_ONCE} were added. Add the rest when these are done.` : null);
     const ids: string[] = [];
+    let repeats = 0;
+    setOpened((n) => n + 1);
     for (const f of files.slice(0, MOST_AT_ONCE)) {
-      const id = f.sample ? sampleId(f.sample) : crypto.randomUUID();
-      if (get(id)) continue;
       try {
-        const { slides, pictures } = await readPdf(await f.data());
+        const data = await f.data();
+        const id = f.sample ? sampleId(f.sample) : await fileId(data);
+        const { slides, pictures } = await readPdf(data);
+        const words = slides.join("");
+        if (get(id) || (words && now.current.deals.some((d) => d.slides.join("") === words))) {
+          repeats++;
+          continue;
+        }
+        const past = await load<Past>(pastKey(id)).catch(() => undefined);
         await save(`pictures:${id}`, pictures).catch(() => {});
-        const deal: Deal = { id, file: f.name, sample: !!f.sample, added: Date.now(), slides, step: "reading", error: null, reading: null, comparable: null, card: null, prep: null, ticked: [], ownQuestions: "", callAt: "", transcript: "", review: null, ownTeamScore: null, notes: "", outcome: null };
+        // The same file may have been dropped twice while this one was opening.
+        if (get(id)) continue;
+        const deal: Deal = { id, file: f.name, sample: !!f.sample, added: Date.now(), slides, step: past ? "ready" : "reading", error: null, reading: null, comparable: null, card: null, prep: null, ...past, ticked: [], ownQuestions: "", callAt: "", transcript: "", review: null, ownTeamScore: null, notes: "", outcome: null };
         change((s) => ({ ...s, deals: [...s.deals, deal] }));
-        ids.push(id);
+        if (!past) ids.push(id);
       } catch {
         setNotice(`${f.name} couldn’t be opened. Decks need to be PDFs without a password.`);
       }
     }
+    if (repeats) setNotice(repeats === 1 ? "One deck was already in your list, so it wasn’t added again." : `${repeats} decks were already in your list, so they weren’t added again.`);
+    setOpened((n) => n - 1);
     if (ids.length) enqueue(ids);
   };
 
@@ -152,6 +174,7 @@ export function useDesk() {
     scored,
     weights,
     steps: learned.steps,
+    opening: opened > 0,
     busy: desk.deals.some((d) => d.step !== "ready" && d.step !== "failed"),
     edit,
     addFiles: (files: File[]) => {
@@ -159,8 +182,10 @@ export function useDesk() {
       if (pdfs.length < files.length) setNotice("Only PDFs can be added. Export a PowerPoint or Google Slides deck as a PDF first.");
       return pdfs.length ? add(pdfs.map((f) => ({ name: f.name, data: () => f.arrayBuffer() }))) : Promise.resolve();
     },
-    addSamples: () =>
-      add(
+    addSamples: async () => {
+      if (opening.current) return;
+      opening.current = true;
+      await add(
         SAMPLES.map((s) => ({
           name: `${s}.pdf`,
           sample: s,
@@ -170,12 +195,16 @@ export function useDesk() {
             return r.arrayBuffer();
           },
         })),
-      ),
+      );
+      opening.current = false;
+    },
     retry: (id: string) => {
       edit(id, { step: get(id)?.reading ? "mapping" : "reading", error: null });
       enqueue([id]);
     },
     remove: (id: string) => {
+      const d = get(id);
+      if (d?.card) save(pastKey(id), { reading: d.reading, comparable: d.comparable, card: d.card, prep: d.prep } satisfies Past).catch(() => {});
       change((d) => ({ ...d, deals: d.deals.filter((x) => x.id !== id), choices: d.choices.filter((c) => c.deal !== id) }));
       forget(`pictures:${id}`).catch(() => {});
     },
