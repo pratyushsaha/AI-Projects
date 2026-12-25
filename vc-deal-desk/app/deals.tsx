@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { csv, statusText } from "../lib/handoff";
+import { csv } from "../lib/handoff";
 import { askText, mapKey, nameOf, scoreOf, topPicks } from "../lib/rules";
+import { clock, daysSince, type Due, dueToday, inDays, longestWaiting, standing, statusText, unreviewed } from "../lib/today";
 import { type Deal, SECTORS, STAGES } from "../lib/types";
-import { download, Link, rank, sentence, SHORT, working } from "./bits";
+import { download, Link, rank, sentence, SHORT, useNow, working } from "./bits";
 import type { DeskState } from "./use-desk";
 
 type Props = { desk: DeskState; open: (id: string) => void; openId: string | null; choose: () => void };
@@ -16,15 +17,20 @@ const FACETS: Facet[] = [
 
 export function Deals({ desk, open, openId, choose }: Props) {
   const [filter, setFilter] = useState<Record<string, string>>({});
+  const [oldestFirst, setOldestFirst] = useState(false);
+  const now = useNow();
   if (desk.deals.length === 0) return <Empty desk={desk} choose={choose} />;
 
   const pick = (id: string) => desk.choices.find((c) => c.deal === id)?.pick;
-  const status = (d: Deal) => statusText(d, pick(d.id));
-  const decided = desk.deals.filter((d) => pick(d.id) !== undefined || d.outcome).map((d) => d.id);
+  const status = (d: Deal) => statusText(d, pick(d.id), now);
+  const decided = desk.deals.filter((d) => standing(d, pick(d.id), now) !== "review").map((d) => d.id);
   const picks = topPicks(desk.scored, desk.weights, decided);
+  const waiting = longestWaiting(desk.deals, pick, picks.map((p) => p.deal.id), now);
+  const longest = waiting && desk.scored.find((s) => s.id === waiting.id);
   const shown = desk.deals.filter((d) => FACETS.every((f) => !filter[f.name] || f.of(d) === filter[f.name]));
   const score = (d: Deal) => desk.scored.find((s) => s.id === d.id);
   const sorted = [...shown].sort((a, b) => {
+    if (oldestFirst) return Number(standing(b, pick(b.id), now) === "review") - Number(standing(a, pick(a.id), now) === "review") || a.added - b.added;
     const [x, y] = [score(a), score(b)];
     return (y ? scoreOf(y, desk.weights) : -1) - (x ? scoreOf(x, desk.weights) : -1);
   });
@@ -44,6 +50,8 @@ export function Deals({ desk, open, openId, choose }: Props) {
           </button>
         </div>
       </header>
+
+      {desk.scored.length > 0 && <Today due={dueToday(desk.deals, pick, now)} fresh={unreviewed(desk.deals, pick, now).length} first={picks[0]?.deal} now={now} open={open} />}
 
       {read.length > 0 && (
         <section className="strip" aria-label="Pipeline at a glance">
@@ -95,6 +103,16 @@ export function Deals({ desk, open, openId, choose }: Props) {
               );
             })}
           </div>
+          {longest && waiting && (
+            <button className="pick longest" aria-pressed={openId === longest.id} onClick={() => open(longest.id)}>
+              <span className="name">
+                <span className="late">Waiting longest, {inDays(daysSince(waiting.added, now))}</span>
+                {longest.name}
+                <span>{scoreOf(longest, desk.weights).toFixed(1)}</span>
+              </span>
+              <span className="soft">{longest.reading.what}</span>
+            </button>
+          )}
         </section>
       )}
 
@@ -106,6 +124,14 @@ export function Deals({ desk, open, openId, choose }: Props) {
               Clear filters
             </button>
           )}
+          <div className="sort" role="group" aria-label="Order">
+            <button aria-pressed={!oldestFirst} onClick={() => setOldestFirst(false)}>
+              Best score
+            </button>
+            <button aria-pressed={oldestFirst} onClick={() => setOldestFirst(true)}>
+              Waiting longest
+            </button>
+          </div>
         </div>
         <div className="scroll">
           <table>
@@ -152,8 +178,9 @@ export function Deals({ desk, open, openId, choose }: Props) {
                           </button>
                         </span>
                       ) : (
-                        <span className={`status ${going ? "going" : status(d) === "To review" ? "todo" : pick(d.id) || d.outcome === "ahead" ? "yes" : ""}`} role={going ? "status" : undefined}>
+                        <span className={`status ${going ? "going" : TONE[standing(d, pick(d.id), now)]}`} role={going ? "status" : undefined}>
                           {going || status(d)}
+                          {!going && d.previous && <em>Updated deck</em>}
                         </span>
                       )}
                     </td>
@@ -163,7 +190,7 @@ export function Deals({ desk, open, openId, choose }: Props) {
             </tbody>
           </table>
         </div>
-        <p className="soft fine note">Decks are ranked by score, only against others in the same sector, country and stage: early (up to seed) or growth (Series A onwards).</p>
+        <p className="soft fine note">Decks are ranked by score, only against others in the same sector, country and stage: early (up to seed) or growth (Series A onwards).{desk.deals.some((d) => d.sample) && " The sample decks have made-up arrival dates."}</p>
       </section>
 
       {maps.length > 0 && (
@@ -188,6 +215,48 @@ export function Deals({ desk, open, openId, choose }: Props) {
         </section>
       )}
     </>
+  );
+}
+
+const TONE = { review: "todo", write_up: "todo", decide: "todo", follow_up: "todo", booked: "yes", invited: "yes", ahead: "yes", wait: "", pass: "" };
+
+const TASK: Record<Due["kind"], (d: Deal, now: number) => { name: string; detail: string }> = {
+  booked: (d) => ({ name: `Call with ${nameOf(d)} at ${clock(new Date(d.callAt).getTime())}`, detail: d.prep ? "Open your questions" : "Your questions aren’t ready yet" }),
+  write_up: (d) => ({ name: `Write up the ${nameOf(d)} call`, detail: d.transcript.trim() ? "Check the transcript against the deck" : "Add the transcript, or decide without one" }),
+  decide: (d) => ({ name: `Decide on ${nameOf(d)}`, detail: "The call is checked. Move ahead, wait or pass" }),
+  follow_up: (d, now) => ({ name: `Follow up with ${nameOf(d)}`, detail: `Invited ${inDays(daysSince(d.invitedAt ?? now, now))} ago, no call booked` }),
+};
+
+/** The day's work in the order to do it. New decks come last, because people already waiting on you come first. */
+function Today({ due, fresh, first, now, open }: { due: Due[]; fresh: number; first?: { id: string; name: string }; now: number; open: (id: string) => void }) {
+  return (
+    <section>
+      <h2>Today</h2>
+      <ol className="today">
+        {due.map(({ deal, kind }) => {
+          const { name, detail } = TASK[kind](deal, now);
+          return (
+            <li key={deal.id}>
+              <button onClick={() => open(deal.id)}>
+                <b>{name}</b>
+                <span className="soft">{detail}</span>
+              </button>
+            </li>
+          );
+        })}
+        {fresh > 0 && first && (
+          <li>
+            <button onClick={() => open(first.id)}>
+              <b>
+                Review {fresh} deck{fresh === 1 ? "" : "s"}
+              </b>
+              <span className="soft">Start with {first.name}</span>
+            </button>
+          </li>
+        )}
+        {due.length === 0 && fresh === 0 && <li className="soft">Nothing is waiting on you today.</li>}
+      </ol>
+    </section>
   );
 }
 

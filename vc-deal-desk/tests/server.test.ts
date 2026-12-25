@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type StepInput, runStep, StepSchema } from "../lib/agents";
+import { cost, MODELS, modelOf } from "../lib/models";
 import { memoryStore, sampleKey, settle, spendKeys, take } from "../lib/budget";
 import { map, reading } from "./make";
 
@@ -26,11 +27,11 @@ const comparable = (url: string) => ({ deal: "1", name: "R", what: "", source: {
 describe("agents", () => {
   test("keeps a rival only if its link came from the search, and adds up the cost over a pause", async () => {
     const f = fake({ pages: ["https://a.example/x", "http://b.example"], stop: "pause_turn" }, { text: { map: good, comparables: [comparable("https://made-up.example"), comparable("https://a.example/x/")] } });
-    let cost = 0;
-    const out = (await runStep(f.client, mapStep, (d) => (cost += d))) as { comparables: unknown[] };
+    let spent = 0;
+    const out = (await runStep(f.client, mapStep, (d) => (spent += d))) as { comparables: unknown[] };
     expect(out.comparables).toHaveLength(1);
     expect(f.asked).toHaveLength(2);
-    expect(cost).toBeCloseTo(2 * 0.006 + 0.01);
+    expect(spent).toBeCloseTo(2 * cost(MODELS.researcher, 1000, 100, 0) + 0.01, 6);
   });
   test("refuses research whose source it never saw", () => expect(runStep(fake({ pages: ["https://a.example/x"], text: { map: good, comparables: [] } }).client, mapStep, () => {})).rejects.toThrow());
   test("refuses an answer cut short", () => expect(runStep(fake({ text: {}, stop: "max_tokens" }).client, mapStep, () => {})).rejects.toThrow("max_tokens"));
@@ -40,6 +41,24 @@ describe("agents", () => {
     expect(f.asked[0].messages[0].content.map((b: { type: string }) => b.type)).toEqual(["text", "image", "text", "image"]);
   });
   test("turns away requests that would cost too much", () => expect(StepSchema.safeParse({ step: "read", slides: Array(31).fill("x"), pictures: [] }).success).toBe(false));
+});
+
+describe("models", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  test("a setting changes one agent's model, and Haiku is sent no fallback", async () => {
+    vi.stubEnv("READER_MODEL", "claude-haiku-5-5");
+    expect([modelOf("reader"), modelOf("scorer")]).toEqual(["claude-haiku-5-5", MODELS.scorer]);
+    const f = fake({ text: reading() }, { text: reading() });
+    const read: StepInput = { step: "read", slides: ["One"], pictures: [] };
+    await runStep(f.client, read, () => {});
+    vi.stubEnv("READER_MODEL", "");
+    await runStep(f.client, read, () => {});
+    expect(f.asked.map((a) => [a.model, a.fallbacks])).toEqual([["claude-haiku-5-5", undefined], [MODELS.reader, "default"]]);
+  });
+  test("an unknown model counts at the highest price, and a long Haiku prompt costs five times as much", () => {
+    expect(cost("claude-new-9", 1e6, 0, 0)).toBe(4);
+    expect(cost("claude-haiku-5-5", 200_000, 0, 0)).toBeCloseTo(0.1);
+  });
 });
 
 test("spending stops at each limit, and real cost replaces what was set aside", async () => {
@@ -84,6 +103,15 @@ describe("the route", () => {
     expect(JSON.stringify(f.asked[0])).not.toContain("AAAA");
     for (let i = 0; i < 2; i++) await send(read);
     expect(f.asked).toHaveLength(3);
+  });
+  test("looks an industry up once for everyone, and sends nothing from a deck to do it", async () => {
+    const pages = ["https://a.example/x", "https://b.example"];
+    const found = { pages, text: { comparables: [] } };
+    const f = fake({ pages, text: { map: good } }, found, found);
+    vi.stubGlobal("fetch", f.fetch);
+    for (const company of ["Acme", "Other co"]) expect(await (await send({ ...mapStep, startups: [{ deal: "1", company, what: "Steam" }] })).json()).toEqual({ data: { map: good, comparables: [] } });
+    expect(f.asked).toHaveLength(3);
+    expect(JSON.stringify(f.asked[0].messages)).not.toContain("Acme");
   });
   test("stops a visitor at their limit without calling the AI", async () => {
     vi.stubEnv("VISITOR_LIMIT_USD", "0.1");

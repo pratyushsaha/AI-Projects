@@ -2,15 +2,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { MAPPER, NEWS, PREP, READER, REVIEWER, SCORER } from "./prompts";
-import { ComparableSchema, CRITERIA, MapSchema, MarkSchema, PrepSchema, ReadingSchema, RivalSchema, ReviewSchema, ScorecardSchema, SECTORS } from "./types";
+import { canFallBack, cost, modelOf } from "./models";
+import { type AiAgent, MAPPER, NEWS, PREP, READER, REVIEWER, SCORER } from "./prompts";
+import { ComparableSchema, CRITERIA, MapSchema, MarkSchema, PrepSchema, ReadingSchema, RivalSchema, ReviewSchema, ScorecardSchema, SECTORS, type SectorMap } from "./types";
 
-export const MODEL = "claude-opus-5-6";
 /** A search can pause. Resume it a few times, then give up. */
 const MAX_TURNS = 5;
-
-/** US dollars, December 2026: per million tokens, and per web search. */
-const PRICE = { input: 4, output: 20, search: 0.01 };
 
 // What the browser may send. The limits keep one request from costing much.
 const words = (max: number) => z.string().max(max);
@@ -35,16 +32,16 @@ export type Spend = (dollars: number) => void;
 const sameUrl = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/[/#?]+$/, "");
 
 /** Sends one request. Returns the answer, and a test for whether a link was really among its search results. */
-async function ask<S extends z.ZodType>(client: Anthropic, spend: Spend, system: string, content: string | Anthropic.Beta.BetaContentBlockParam[], schema: S, options: { searches?: number; effort?: "low" | "medium" } = {}) {
+async function ask<S extends z.ZodType>(client: Anthropic, spend: Spend, agent: AiAgent, system: string, content: string | Anthropic.Beta.BetaContentBlockParam[], schema: S, options: { searches?: number; effort?: "low" | "medium" } = {}) {
   const { searches = 0, effort = "medium" } = options;
+  const model = modelOf(agent);
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content }];
   const pages = new Set<string>();
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     const response = await client.beta.messages.create({
-      model: MODEL,
+      model,
       max_tokens: 16_000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      ...(canFallBack(model) ? { betas: ["server-side-fallback-2026-07-01" as const], fallbacks: "default" as const } : {}),
       system,
       messages,
       // Direct calls only, so every page the AI saw is in the reply and its links can be checked.
@@ -53,7 +50,7 @@ async function ask<S extends z.ZodType>(client: Anthropic, spend: Spend, system:
     });
     const u = response.usage;
     const input = u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-    spend((input * PRICE.input + u.output_tokens * PRICE.output) / 1_000_000 + (u.server_tool_use?.web_search_requests ?? 0) * PRICE.search);
+    spend(cost(model, input, u.output_tokens, u.server_tool_use?.web_search_requests ?? 0));
     for (const block of response.content) if (block.type === "web_search_tool_result" && Array.isArray(block.content)) for (const r of block.content) pages.add(sameUrl(r.url));
     if (response.stop_reason === "pause_turn") {
       messages.push({ role: "assistant", content: response.content as Anthropic.Beta.BetaContentBlockParam[] });
@@ -65,6 +62,12 @@ async function ask<S extends z.ZodType>(client: Anthropic, spend: Spend, system:
   }
   throw new Error("Still searching after the last turn");
 }
+/** Maps an industry from its name alone. Nothing from a deck goes in, so the answer can be shared between visitors. */
+export async function mapIndustry(client: Anthropic, sector: string, country: string, spend: Spend): Promise<SectorMap> {
+  const { answer, found } = await ask(client, spend, "researcher", MAPPER, json({ industry: sector, country, already_mapped: null, startups: [] }), z.object({ map: MapSchema }), { searches: 4 });
+  if (!found(answer.map.market_source) || !found(answer.map.policy_source)) throw new Error("A source was not a page the search returned");
+  return answer.map;
+}
 const json = (value: unknown) => JSON.stringify(value, null, 1);
 
 export async function runStep(client: Anthropic, input: StepInput, spend: Spend): Promise<unknown> {
@@ -74,27 +77,28 @@ export async function runStep(client: Anthropic, input: StepInput, spend: Spend)
         { type: "text", text: `Slide ${i + 1}\n${text || "(no text layer)"}` },
         ...(input.pictures[i] ? [{ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: input.pictures[i] } }] : []),
       ]);
-      return (await ask(client, spend, READER, content, ReadingSchema)).answer;
+      return (await ask(client, spend, "reader", READER, content, ReadingSchema)).answer;
     }
     case "map": {
       const { sector, country, known, startups } = input;
-      const { answer, found } = await ask(client, spend, MAPPER, json({ industry: sector === "Other" ? "Work it out from the startup" : sector, country, already_mapped: known, startups }), z.object({ map: MapSchema, comparables: z.array(ComparableSchema) }), { searches: known ? 3 : 6 });
-      if (!known && (!found(answer.map.market_source) || !found(answer.map.policy_source))) throw new Error("A source was not a page the search returned");
-      return { map: known ?? answer.map, comparables: answer.comparables.filter((c) => found(c.source)) };
+      const { answer, found } = await ask(client, spend, "researcher", MAPPER, json({ industry: sector === "Other" ? "Work it out from the startup" : sector, country, already_mapped: known, startups }), z.object({ ...(known ? {} : { map: MapSchema }), comparables: z.array(ComparableSchema) }), { searches: known ? 3 : 5 });
+      const fresh = (answer as { map?: SectorMap }).map ?? null;
+      if (fresh && (!found(fresh.market_source) || !found(fresh.policy_source))) throw new Error("A source was not a page the search returned");
+      return { map: known ?? fresh, comparables: answer.comparables.filter((c) => found(c.source)) };
     }
     case "score": {
-      const { answer } = await ask(client, spend, SCORER, json({ research: input.research, startups: input.startups, scored_earlier: input.scored_earlier }), z.object({ startups: z.array(ScorecardSchema.extend({ deal: z.string() })) }));
+      const { answer } = await ask(client, spend, "scorer", SCORER, json({ research: input.research, startups: input.startups, scored_earlier: input.scored_earlier }), z.object({ startups: z.array(ScorecardSchema.extend({ deal: z.string() })) }));
       const missing = input.startups.filter((s) => !answer.startups.some((a) => a.deal === s.deal));
       if (missing.length) throw new Error("The Scorer left a startup out");
       return answer;
     }
     case "prep":
-      return (await ask(client, spend, PREP, json({ reading: input.reading, slides: input.slides, scorecard: input.scorecard }), PrepSchema)).answer;
+      return (await ask(client, spend, "prep", PREP, json({ reading: input.reading, slides: input.slides, scorecard: input.scorecard }), PrepSchema)).answer;
     case "review": {
       const { reading, scorecard, comparable, transcript } = input;
-      const news = await ask(client, spend, NEWS, json({ company: reading.company, what: reading.what, industry: reading.sector, country: reading.country, already_known: comparable }), z.object({ rivals: z.array(RivalSchema) }), { searches: 5 });
+      const news = await ask(client, spend, "researcher", NEWS, json({ company: reading.company, what: reading.what, industry: reading.sector, country: reading.country, already_known: comparable }), z.object({ rivals: z.array(RivalSchema) }), { searches: 4 });
       const rivals = news.answer.rivals.filter((r) => news.found(r.source));
-      const { answer } = await ask(client, spend, REVIEWER, json({ claims: reading.claims, scores_before: scorecard.scores, rivals_and_news: rivals, transcript }), ReviewSchema);
+      const { answer } = await ask(client, spend, "reviewer", REVIEWER, json({ claims: reading.claims, scores_before: scorecard.scores, rivals_and_news: rivals, transcript }), ReviewSchema);
       return { ...answer, rivals };
     }
   }

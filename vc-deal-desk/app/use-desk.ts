@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StepInput } from "../lib/agents";
 import { applyPins, type Choice, learn, type Pins } from "../lib/learn";
 import { checkedMarks, groupOf, mapKey, moneyFacts, toScored } from "../lib/rules";
+import { DAY } from "../lib/today";
+import { olderDeck, takeOver } from "../lib/versions";
 import type { Comparable, Deal, Prep, Reading, Review, Scorecard, SectorMap } from "../lib/types";
 import { readPdf } from "./pdf";
-import { SAMPLE_CALL, sampleId, SAMPLES } from "./samples";
+import { SAMPLE_AGE, SAMPLE_CALL, sampleId, SAMPLES } from "./samples";
 import { forget, forgetAll, load, save } from "./store";
 
 type Desk = { deals: Deal[]; maps: Record<string, SectorMap>; choices: Choice[]; pins: Pins; booking: string; you: string };
@@ -62,13 +64,29 @@ export function useDesk() {
       .then((saved) => {
         if (!saved) return;
         const once = saved.deals.filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
-        const deals = once.map((d) => (d.step === "ready" || d.step === "failed" ? d : { ...d, step: "failed" as const, error: "The page was closed before this finished." }));
+        const deals = once.map((d): Deal => ({ ...d, invitedAt: d.invitedAt ?? null, previous: d.previous ?? null, separate: d.separate ?? false, ...(d.step === "ready" || d.step === "failed" ? {} : { step: "failed" as const, error: "The page was closed before this finished." }) }));
         now.current = { ...EMPTY, ...saved, deals };
         setDesk(now.current);
       })
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
+
+  /** If this is a newer deck from a company already in the list, it takes the old one's place. */
+  const replaceOlder = (id: string) => {
+    const deal = get(id);
+    const old = deal && olderDeck(deal, now.current.deals);
+    if (!deal || !old) return;
+    const choice = now.current.choices.find((c) => c.deal === old.id);
+    const next = takeOver(deal, old, choice?.pick);
+    change((d) => ({
+      ...d,
+      deals: d.deals.filter((x) => x.id !== old.id).map((x) => (x.id === id ? next.deal : x)),
+      choices: d.choices.flatMap((c) => (c.deal !== old.id ? [c] : next.keepChoice ? [{ ...c, deal: id }] : [])),
+    }));
+    if (old.previous) forget(`pictures:${old.previous.id}`).catch(() => {});
+    setNotice(`${deal.reading!.company} sent an updated deck, so it replaced the old one. ${next.keepChoice ? "Your progress was kept." : "You had set this deal aside, so it’s back in your list to review."}`);
+  };
 
   /** Read each deck, then map each industry, then score each group. A deck that fails doesn't hold up the others. */
   const process = async (ids: string[]) => {
@@ -90,6 +108,8 @@ export function useDesk() {
         }
       }),
     );
+
+    ids.forEach(replaceOlder);
 
     for (const [key, group] of by(still().filter((d) => !d.card), (d) => mapKey(d.reading!))) {
       group.forEach((d) => edit(d.id, { step: "mapping" }));
@@ -142,7 +162,8 @@ export function useDesk() {
         const id = f.sample ? sampleId(f.sample) : await fileId(data);
         const { slides, pictures } = await readPdf(data);
         const words = slides.join("");
-        if (get(id) || (words && now.current.deals.some((d) => d.slides.join("") === words))) {
+        const known = (d: Deal) => d.id === id || (words !== "" && d.slides.join("") === words);
+        if (now.current.deals.some((d) => known(d) || (d.previous && known(d.previous)))) {
           repeats++;
           continue;
         }
@@ -150,9 +171,10 @@ export function useDesk() {
         await save(`pictures:${id}`, pictures).catch(() => {});
         // The same file may have been dropped twice while this one was opening.
         if (get(id)) continue;
-        const deal: Deal = { id, file: f.name, sample: !!f.sample, added: Date.now(), slides, step: past ? "ready" : "reading", error: null, reading: null, comparable: null, card: null, prep: null, ...past, ticked: [], ownQuestions: "", callAt: "", transcript: "", review: null, ownTeamScore: null, notes: "", outcome: null };
+        const deal: Deal = { id, file: f.name, sample: !!f.sample, added: Date.now() - (f.sample ? (SAMPLE_AGE[f.sample] ?? 0) * DAY : 0), slides, step: past ? "ready" : "reading", error: null, reading: null, comparable: null, card: null, prep: null, ...past, ticked: [], ownQuestions: "", callAt: "", transcript: "", review: null, ownTeamScore: null, notes: "", outcome: null, invitedAt: null, previous: null, separate: false };
         change((s) => ({ ...s, deals: [...s.deals, deal] }));
-        if (!past) ids.push(id);
+        if (past) replaceOlder(id);
+        else ids.push(id);
       } catch {
         setNotice(`${f.name} couldn’t be opened. Decks need to be PDFs without a password.`);
       }
@@ -205,16 +227,29 @@ export function useDesk() {
     remove: (id: string) => {
       const d = get(id);
       if (d?.card) save(pastKey(id), { reading: d.reading, comparable: d.comparable, card: d.card, prep: d.prep } satisfies Past).catch(() => {});
-      change((d) => ({ ...d, deals: d.deals.filter((x) => x.id !== id), choices: d.choices.filter((c) => c.deal !== id) }));
+      // A newer deck that couldn't be read gives the old one its place back.
+      const back = d?.step === "failed" && d.previous ? [d.previous] : [];
+      change((s) => ({ ...s, deals: [...s.deals.filter((x) => x.id !== id), ...back], choices: s.choices.flatMap((c) => (c.deal !== id ? [c] : back.length ? [{ ...c, deal: back[0].id }] : [])) }));
+      if (d?.previous && !back.length) forget(`pictures:${d.previous.id}`).catch(() => {});
       forget(`pictures:${id}`).catch(() => {});
+    },
+    /** Undoes a replacement when two companies only share a name. */
+    keepBoth: (id: string) => {
+      const d = get(id);
+      if (!d?.previous) return;
+      const old = { ...d.previous, separate: true };
+      const fresh = { ...d, previous: null, separate: true, added: Date.now(), invitedAt: null, callAt: "", ownQuestions: "", transcript: "", review: null, ownTeamScore: null, notes: "", outcome: null };
+      change((s) => ({ ...s, deals: [...s.deals.map((x) => (x.id === id ? fresh : x)), old], choices: s.choices.map((c) => (c.deal === id ? { ...c, deal: old.id } : c)) }));
     },
     clear: () => {
       now.current = EMPTY;
       setDesk(EMPTY);
       forgetAll().catch(() => {});
     },
+    /** The invite or a nudge is on its way, so the wait for a booking starts now. */
+    invited: (id: string) => edit(id, { invitedAt: Date.now() }),
     choose: (choice: Choice) => change((d) => ({ ...d, choices: [...d.choices.filter((c) => c.deal !== choice.deal), choice] })),
-    undo: (deal: string) => change((d) => ({ ...d, choices: d.choices.filter((c) => c.deal !== deal) })),
+    undo: (deal: string) => change((d) => ({ ...d, choices: d.choices.filter((c) => c.deal !== deal), deals: d.deals.map((x) => (x.id === deal ? { ...x, invitedAt: null } : x)) })),
     set: (patch: Partial<Pick<Desk, "pins" | "booking" | "you">>) => change((d) => ({ ...d, ...patch })),
     prepare: async (id: string) => {
       const d = get(id)!;

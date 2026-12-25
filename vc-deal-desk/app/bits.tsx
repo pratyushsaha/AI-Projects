@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { peersOf, placeOf, type Scored, UNKNOWN, type Weights } from "../lib/rules";
 import type { Deal, Sector, Source, Status } from "../lib/types";
 
@@ -26,6 +27,21 @@ export const sentence = (s: string) => `${s.trim().replace(/\.+$/, "")}.`;
 export const percent = (n: number) => Math.round(n * 100);
 
 export const working = (d: Deal) => ({ reading: `Reading ${d.slides.length} slides`, mapping: "Researching the industry", scoring: "Scoring against similar decks", ready: "", failed: "" })[d.step];
+
+/** The time, kept fresh while the page stays open, so a call that has ended shows as done. */
+export function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = setInterval(tick, 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+  return now;
+}
 
 export function Meter({ score }: { score: number | null }) {
   if (score === null) return <span className="unknown" title={`Counts as ${UNKNOWN} until you find out`}>Unknown</span>;

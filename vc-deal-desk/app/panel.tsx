@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Choice } from "../lib/learn";
 import { calendarFile, gmailLink, googleCalendarLink, mailtoLink, type Mail, questionLists } from "../lib/handoff";
+import { standing, inDays, daysSince } from "../lib/today";
+import { changes } from "../lib/versions";
 import { afterCall, askText, checkedMarks, claimsNow, counted, CRITERION, mapKey, moneyFacts, nameOf, peersOf, scoreOf, total } from "../lib/rules";
 import { CRITERIA, type Criterion, type Deal, type Marks, type Outcome } from "../lib/types";
-import { download, Link, Meter, rank, SHORT, STATUS } from "./bits";
+import { download, Link, Meter, rank, SHORT, STATUS, useNow } from "./bits";
 import { SAMPLE_CALL } from "./samples";
 import { load } from "./store";
 import type { DeskState } from "./use-desk";
@@ -17,8 +19,12 @@ const ONWARD: Record<Tab, string | null> = { Assess: "Next: invite the founder",
 export function Panel({ deal, desk, close }: { deal: Deal; desk: DeskState; close: () => void }) {
   const choice = desk.choices.find((c) => c.deal === deal.id);
   const decided = !!deal.outcome || choice?.pick === false;
-  const finished: Record<Tab, boolean> = { Assess: !!choice || !!deal.outcome, Invite: !!choice?.pick || !!deal.outcome, Prepare: !!deal.prep && !!deal.callAt, "After the call": !!deal.outcome };
-  const [tab, setTab] = useState<Tab>((!decided && TABS.find((t) => !finished[t])) || "Assess");
+  const now = useNow();
+  const stand = standing(deal, choice?.pick, now);
+  const met = stand === "write_up" || stand === "decide";
+  const invited = !!choice?.pick || stand === "booked" || met;
+  const finished: Record<Tab, boolean> = { Assess: !!choice || invited || !!deal.outcome, Invite: invited || !!deal.outcome, Prepare: (!!deal.prep && !!deal.callAt) || met, "After the call": !!deal.outcome };
+  const [tab, setTab] = useState<Tab>((stand === "follow_up" ? "Invite" : !decided && TABS.find((t) => !finished[t])) || "Assess");
   // Reading the assessment is all there is to do there, so moving on finishes it.
   const done = { ...finished, Assess: finished.Assess || tab !== "Assess" };
   const next = decided ? undefined : TABS.find((t) => !done[t] && t !== tab);
@@ -129,12 +135,53 @@ const Claims = ({ deal, pictures, after }: { deal: Deal; pictures: string[]; aft
   </ul>
 );
 
+/** What is different from the deck this one replaced. */
+function Updated({ deal, desk }: Pick<Props, "deal" | "desk">) {
+  const old = deal.previous;
+  const diff = changes(deal);
+  if (!old?.reading || !diff) return null;
+  const marks = (d: Deal) => total(checkedMarks(d, desk.maps), d.reading!.stage, desk.weights).toFixed(1);
+  const facts = [...(old.card && marks(old) !== marks(deal) ? [{ what: "Score", before: marks(old), after: marks(deal) }] : []), ...diff.facts];
+  return (
+    <div className="updated">
+      <h3>Updated deck. What changed</h3>
+      {facts.length > 0 && (
+        <dl>
+          {facts.map((f) => (
+            <div key={f.what}>
+              <dt>{f.what}</dt>
+              <dd>
+                {f.before} to {f.after}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {diff.added.length > 0 && (
+        <p>
+          <b>New:</b> {diff.added.map((q) => `“${q}”`).join(", ")}
+        </p>
+      )}
+      {diff.gone.length > 0 && (
+        <p>
+          <b>No longer in the deck:</b> {diff.gone.map((q) => `“${q}”`).join(", ")}
+        </p>
+      )}
+      {!facts.length && !diff.added.length && !diff.gone.length && <p>Nothing that matters for the score.</p>}
+      <button className="link" onClick={() => desk.keepBoth(deal.id)}>
+        Not the same company? Keep both
+      </button>
+    </div>
+  );
+}
+
 function Assessment({ deal, desk, pictures, marks, peers }: Props & { marks: Marks; peers: string[] }) {
   const reading = deal.reading!;
   const map = desk.maps[mapKey(reading)];
   const facts = reading.money && moneyFacts(reading.money);
   return (
     <>
+      <Updated deal={deal} desk={desk} />
       <div className="sides">
         <p>
           <b>For</b>
@@ -255,13 +302,22 @@ function Invite({ deal, desk }: Props) {
   const decide = (pick: boolean) => desk.choose({ deal: deal.id, pick, reason } satisfies Choice);
   const company = nameOf(deal);
   const booking = desk.booking.trim() && desk.booking.trim().replace(/^(?!https?:\/\/)/i, "https://");
+  const now = useNow();
+  const late = standing(deal, choice?.pick, now) === "follow_up";
+  const link = booking || BOOKING;
+  const nudge = `${hello(deal)}\n\nJust bringing this back to the top of your inbox. I’d still like to hear more about ${company}. If a call works, please pick any time here:\n${link}\n\nIf the timing isn’t right, a one-line reply is fine too.\n\nBest,\n${desk.you || NAME}`;
+  const sent = () => {
+    desk.invited(deal.id);
+    decide(true);
+  };
   const start: Mail = {
     to: deal.reading?.contact_email ?? "",
-    subject: `${company}: a first call?`,
-    body: `${hello(deal)}\n\nThank you for sharing the ${company} deck. I’d like to understand it better, and one question to start with: ${deal.card!.question}\n\nCould we speak for 30 minutes? Please pick any time that suits you here, and it will go straight into both our calendars:\n${booking || BOOKING}\n\nBest,\n${desk.you || NAME}`,
+    subject: `${late ? "Re: " : ""}${company}: a first call?`,
+    body: late ? nudge : `${hello(deal)}\n\nThank you for sharing the ${company} deck. I’d like to understand it better, and one question to start with: ${deal.card!.question}\n\nCould we speak for 30 minutes? Please pick any time that suits you here, and it will go straight into both our calendars:\n${link}\n\nBest,\n${desk.you || NAME}`,
   };
   return (
     <>
+      {late && <p className="flag">Invited {inDays(daysSince(deal.invitedAt!, now))} ago, and no call is booked. Here is a short nudge.</p>}
       <div className="two">
         <label>
           Your name
@@ -273,7 +329,7 @@ function Invite({ deal, desk }: Props) {
         </label>
       </div>
       <p className="soft fine">Saved in this browser and used in every invite. When the founder picks a slot, Calendly puts the call in both calendars.</p>
-      <Letter key={`${desk.you}|${desk.booking}`} start={start} onOpen={() => decide(true)} />
+      <Letter key={`${desk.you}|${desk.booking}|${late}`} start={start} onOpen={sent} />
       <fieldset>
         <legend>What decides it for you? This is optional, and it helps the tool learn.</legend>
         <div className="chips">
@@ -293,14 +349,24 @@ function Invite({ deal, desk }: Props) {
         </div>
       </fieldset>
       <div className="verdict">
-        <p role="status">{choice ? (choice.pick ? "Marked as invited. When they book, add the time in Prepare." : "Passed. It stays in your list.") : "Not interested?"}</p>
+        <p role="status">{choice ? (choice.pick ? "Marked as invited. When they book, add the time in Prepare." : "Passed. It stays in your list.") : "Sent it another way, or not interested?"}</p>
         {choice ? (
           <button className="link" onClick={() => desk.undo(deal.id)}>
             Undo
           </button>
         ) : (
-          <button className="btn" onClick={() => decide(false)}>
-            Pass
+          <>
+            <button className="btn" onClick={() => decide(false)}>
+              Pass
+            </button>
+            <button className="btn" onClick={sent}>
+              Mark as invited
+            </button>
+          </>
+        )}
+        {late && (
+          <button className="btn" onClick={sent}>
+            I’ve followed up
           </button>
         )}
       </div>
@@ -404,38 +470,38 @@ function AfterCall({ deal, desk, pictures }: Props) {
   };
   if (!review)
     return (
-      <div className="ask">
-        <label>
-          Call transcript
-          <textarea rows={12} value={draft} onChange={(e) => keep(e.target.value)} placeholder="Paste the transcript from Meet, Zoom, Teams or your notetaker" />
-        </label>
-        <div className="acts">
-          <button className="btn main" disabled={busy || !draft.trim() || draft.length > 80_000} onClick={run}>
-            {busy ? "Checking the deck against the call" : "Check it against the deck"}
-          </button>
-          <button className="btn" onClick={() => file.current?.click()}>
-            Upload a text file
-          </button>
+      <>
+        <div className="ask">
+          <label>
+            Call transcript
+            <textarea rows={12} value={draft} onChange={(e) => keep(e.target.value)} placeholder="Paste the transcript from Meet, Zoom, Teams or your notetaker" />
+          </label>
+          <div className="acts">
+            <button className="btn main" disabled={busy || !draft.trim() || draft.length > 80_000} onClick={run}>
+              {busy ? "Checking the deck against the call" : "Check it against the deck"}
+            </button>
+            <button className="btn" onClick={() => file.current?.click()}>
+              Upload a text file
+            </button>
+          </div>
+          {deal.id === SAMPLE_CALL.deal && (
+            <button className="link" onClick={() => fetch(SAMPLE_CALL.file).then((r) => r.text()).then(keep, () => {})}>
+              Use the sample call
+            </button>
+          )}
+          {draft.length > 80_000 && <p className="failed">That’s too long. Keep it under about two hours of talk.</p>}
+          {error && <p className="failed">{error}</p>}
+          <p className="soft fine">Only add a call that everyone agreed to record. It takes a minute or two, because it also searches for rivals and news.</p>
+          <input ref={file} type="file" hidden accept=".txt,.vtt,.srt,.md,text/plain" onChange={(e) => e.target.files?.[0]?.text().then(keep)} />
         </div>
-        {deal.id === SAMPLE_CALL.deal && (
-          <button className="link" onClick={() => fetch(SAMPLE_CALL.file).then((r) => r.text()).then(keep, () => {})}>
-            Use the sample call
-          </button>
-        )}
-        {draft.length > 80_000 && <p className="failed">That’s too long. Keep it under about two hours of talk.</p>}
-        {error && <p className="failed">{error}</p>}
-        <p className="soft fine">Only add a call that everyone agreed to record. It takes a minute or two, because it also searches for rivals and news.</p>
-        <input ref={file} type="file" hidden accept=".txt,.vtt,.srt,.md,text/plain" onChange={(e) => e.target.files?.[0]?.text().then(keep)} />
-      </div>
+        <details open={!!deal.outcome}>
+          <summary>No transcript? Decide without one</summary>
+          <Decision deal={deal} desk={desk} />
+        </details>
+      </>
     );
 
   const changed = counted(stage).filter((c) => after[c] !== before[c]);
-  const decide = (outcome: Outcome) => {
-    desk.edit(deal.id, { outcome });
-    // Waiting says nothing about taste, so only the other two teach.
-    if (outcome === "wait") desk.undo(deal.id);
-    else desk.choose({ deal: deal.id, pick: outcome === "ahead", reason: null });
-  };
   return (
     <>
       <h3>The deck against the call</h3>
@@ -468,6 +534,28 @@ function AfterCall({ deal, desk, pictures }: Props) {
         ))}
       </ul>
 
+      <Decision deal={deal} desk={desk} />
+    </>
+  );
+}
+
+/** Used when there was no transcript for the AI to write from. */
+const REPLY: Record<Outcome, string> = {
+  ahead: "Thank you for the call. We’d like to take the next step. I’ll write again shortly with what we need from you.",
+  wait: "Thank you for the call. We aren’t ready to move ahead yet, but we’d like to stay in touch. Please write when you have your next set of results.",
+  pass: "Thank you for the call. We have decided not to invest. I’m grateful for your time, and I wish you and the team well.",
+};
+
+function Decision({ deal, desk }: Pick<Props, "deal" | "desk">) {
+  const decide = (outcome: Outcome) => {
+    desk.edit(deal.id, { outcome });
+    // Waiting says nothing about taste, so only the other two teach.
+    if (outcome === "wait") desk.undo(deal.id);
+    else desk.choose({ deal: deal.id, pick: outcome === "ahead", reason: null });
+  };
+  const reply = (o: Outcome) => deal.review?.emails[o] ?? `${hello(deal)}\n\n${REPLY[o]}\n\nBest,\n${NAME}`;
+  return (
+    <div className="decision">
       <h3>Your decision</h3>
       <fieldset>
         <legend>Your score for the founders. It replaces the AI’s.</legend>
@@ -490,7 +578,7 @@ function AfterCall({ deal, desk, pictures }: Props) {
           </button>
         ))}
       </div>
-      {deal.outcome && <Letter key={deal.outcome} start={{ to: deal.reading?.contact_email ?? "", subject: `${nameOf(deal)}: thank you for today`, body: review.emails[deal.outcome].replace(NAME, desk.you || NAME) }} />}
-    </>
+      {deal.outcome && <Letter key={deal.outcome} start={{ to: deal.reading?.contact_email ?? "", subject: `${nameOf(deal)}: thank you for today`, body: reply(deal.outcome).replace(NAME, desk.you || NAME) }} />}
+    </div>
   );
 }

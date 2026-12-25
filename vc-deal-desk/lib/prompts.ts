@@ -32,7 +32,7 @@ Search the web and report:
 - policy: the one government rule or programme that matters most to startups here now, in one sentence, and whether it helps, slows or is mixed.
 - comparables: for each startup listed, one real company selling something similar, or a real substitute, that shows whether customers pay. Give a price, a contract or money raised. Leave a startup out if you find nothing solid.
 
-If the industry has already been mapped, you are given that map. Return it unchanged, and search only for the comparables.
+If the industry has already been mapped, you are given that map. Search only for the comparables. If no startups are listed, report only the industry.
 Prefer official bodies, industry associations, company pages and known newspapers over sellers of market reports. Every source url must be a page your searches returned. ${PLAIN}
 
 ${DATA}`;

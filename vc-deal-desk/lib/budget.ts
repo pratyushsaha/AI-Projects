@@ -13,7 +13,7 @@ const KEEP = 2 * 86_400;
 /** Counted in hundredths of a cent, because Redis counts whole numbers. */
 const units = (dollars: number) => Math.round(dollars * 10_000);
 /** Set aside before a request, because its real cost is only known at the end. */
-export const RESERVE = { read: 0.15, map: 0.4, score: 0.2, prep: 0.1, review: 0.5 } as const;
+export const RESERVE = { read: 0.12, map: 0.12, score: 0.2, prep: 0.06, review: 0.25 } as const;
 
 // One script, so visitors arriving together cannot slip past the limit.
 const TAKE = `
@@ -37,6 +37,9 @@ export const settle = (store: Store, keys: string[], reserved: number, real: num
 /** Answers for the made-up sample decks are kept, so most visitors cost nothing. Uploaded decks are never kept. */
 export const sampleKey = (input: unknown, version: string) => `deals:sample:${createHash("sha256").update(`${version}\0${JSON.stringify(input)}`).digest("hex")}`;
 export const SAMPLE_DAYS = 60 * 86_400;
+/** Research about an industry holds nothing from any deck, so it is shared for a month. */
+export const mapKeyFor = (sector: string, country: string, version: string) => `deals:industry:${createHash("sha256").update(`${version}\0${sector}\0${country.trim().toLowerCase()}`).digest("hex")}`;
+export const MAP_DAYS = 30 * 86_400;
 
 /** For `npm run dev` without Redis. Does the same sums in memory. */
 export function memoryStore(): Store {
