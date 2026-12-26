@@ -50,7 +50,7 @@ export const About = ({ instructions, desk }: { instructions: Record<AiAgent, st
       </div>
       <div>
         <h2>The samples</h2>
-        <p>The six sample companies are made up, so their first answers are saved and shown again to save cost. Rivals and market figures are real, with links.</p>
+        <p>The six sample companies are made up, and the AI’s answers about them were saved earlier, so they open straight away. Your own decks are read live. Rivals and market figures are real, with links.</p>
       </div>
     </section>
   </>

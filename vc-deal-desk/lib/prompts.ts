@@ -29,7 +29,7 @@ export const MAPPER = `You map one industry in one country for a venture capital
 Search the web and report:
 - market: the best recent figure for the size of this industry there, with unit and year. A count of units is fine if there is no reliable value. At most 14 words, with no caveats.
 - growth: how fast it is growing, from the same source if you can. At most 14 words.
-- policy: the one government rule or programme that matters most to startups here now, in one sentence, and whether it helps, slows or is mixed.
+- policy: the one government rule or programme that matters most to startups here now, in one sentence, and whether it helps, slows or is mixed. Pick one that affects companies across the industry, not a scheme for households or for a single product.
 - comparables: for each startup listed, one real company selling something similar, or a real substitute, that shows whether customers pay. Give a price, a contract or money raised. Leave a startup out if you find nothing solid.
 
 If the industry has already been mapped, you are given that map. Search only for the comparables. If no startups are listed, report only the industry.

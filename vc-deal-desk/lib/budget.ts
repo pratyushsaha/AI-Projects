@@ -28,14 +28,14 @@ const SETTLE = `redis.call('INCRBY', KEYS[1], ARGV[1]) redis.call('INCRBY', KEYS
 
 const day = (now: Date) => new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 /** The address is turned into a code that can't be read back, and is forgotten after two days. */
-export const spendKeys = (ip: string, secret: string, now = new Date()) => [`deals:spend:${day(now)}`, `deals:spend:${day(now)}:${createHmac("sha256", secret).update(ip).digest("hex").slice(0, 24)}`];
+export const spendKeys = (ip: string, secret: string, now = new Date()) => [`deals:budget:${day(now)}`, `deals:budget:${day(now)}:${createHmac("sha256", secret).update(ip).digest("hex").slice(0, 24)}`];
 
 export const take = async (store: Store, keys: string[], dollars: number, limits: Limits) => String(await store.eval(TAKE, keys, [units(dollars), units(limits.everyone), units(limits.visitor), KEEP])) as "ok" | "everyone" | "visitor";
 /** Swaps the amount set aside for what the request really cost. */
 export const settle = (store: Store, keys: string[], reserved: number, real: number) => store.eval(SETTLE, keys, [units(real) - units(reserved)]);
 
-/** Answers for the made-up sample decks are kept, so most visitors cost nothing. Uploaded decks are never kept. */
-export const sampleKey = (input: unknown, version: string) => `deals:sample:${createHash("sha256").update(`${version}\0${JSON.stringify(input)}`).digest("hex")}`;
+/** Answers for the made-up sample decks are kept, so visitors who try them cost nothing. Uploaded decks are never kept. */
+export const sampleKey = (input: unknown, version = "") => `deals:sample:${createHash("sha256").update(`${version}\0${JSON.stringify(input)}`).digest("hex")}`;
 export const SAMPLE_DAYS = 60 * 86_400;
 /** Research about an industry holds nothing from any deck, so it is shared for a month. */
 export const mapKeyFor = (sector: string, country: string, version: string) => `deals:industry:${createHash("sha256").update(`${version}\0${sector}\0${country.trim().toLowerCase()}`).digest("hex")}`;

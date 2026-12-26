@@ -55,6 +55,7 @@ export function Panel({ deal, desk, close }: { deal: Deal; desk: DeskState; clos
           </button>
         </div>
         <p className="soft">{reading.what}</p>
+        {deal.sample && <p className="soft fine">Sample deck, with saved AI answers</p>}
         <dl className="facts">
           <div>
             <dt>Stage</dt>

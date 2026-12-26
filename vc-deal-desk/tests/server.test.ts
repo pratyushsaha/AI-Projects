@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type StepInput, runStep, StepSchema } from "../lib/agents";
 import { cost, MODELS, modelOf } from "../lib/models";
 import { memoryStore, sampleKey, settle, spendKeys, take } from "../lib/budget";
+import savedSamples from "../lib/saved-samples.json";
 import { map, reading } from "./make";
 
 type Reply = { text?: unknown; pages?: string[]; stop?: string };
@@ -113,6 +114,18 @@ describe("the route", () => {
     expect(f.asked).toHaveLength(3);
     expect(JSON.stringify(f.asked[0].messages)).not.toContain("Acme");
   });
+  test("shows a saved sample answer with no key and no AI, but only for a sample", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.doMock("../lib/saved-samples.json", () => ({ default: { [sampleKey({ ...read, pictures: [] })]: { company: "Saved" } } }));
+    expect(await (await send(read, { "x-sample": "1" })).json()).toEqual({ data: { company: "Saved" } });
+    expect((await send(read)).status).toBe(503);
+    vi.doUnmock("../lib/saved-samples.json");
+  });
+  test("comes with every sample answer: six decks, two industries, two rounds of scores, one call prep and one call", () => {
+    const all = Object.values(savedSamples) as object[];
+    const count = (field: string) => all.filter((a) => field in a).length;
+    expect({ decks: count("is_pitch"), maps: count("map"), scores: count("startups"), prep: count("questions"), calls: count("emails") }).toEqual({ decks: 6, maps: 2, scores: 2, prep: 1, calls: 1 });
+  });
   test("stops a visitor at their limit without calling the AI", async () => {
     vi.stubEnv("VISITOR_LIMIT_USD", "0.1");
     const f = fake();
@@ -122,7 +135,7 @@ describe("the route", () => {
   });
   test("says when the AI account itself has no credit left", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low" } }, { status: 400 }));
-    expect(await (await send(read)).json()).toEqual({ error: "This site’s AI account is out of credit." });
+    expect(await (await send(read)).json()).toEqual({ error: "This site’s AI account is out of credit, so it can’t read new decks for now. The sample decks still open, and Ushmatherm works from start to finish." });
   });
   test("never puts deck text in the log", async () => {
     vi.stubGlobal("fetch", fake({ text: { wrong: "Acme makes steam" } }).fetch);

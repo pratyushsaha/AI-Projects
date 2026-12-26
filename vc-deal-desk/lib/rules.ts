@@ -18,7 +18,7 @@ export const UNKNOWN = 2;
 /** A slide with less text than this is probably a picture, so its words can't be checked by code. */
 const PICTURE_SLIDE = 25;
 
-const tidy = (s: string) => s.normalize("NFKC").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, "-").replace(/\s+/g, "").toLowerCase();
+const tidy = (s: string) => s.normalize("NFKC").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, "-").replace(/[\s\p{Co}]+/gu, "").toLowerCase();
 /** Ignores spacing, because text pulled out of a PDF often gains or loses spaces. */
 export const isQuoted = (quote: string, text: string) => tidy(quote).length > 0 && tidy(text).includes(tidy(quote));
 

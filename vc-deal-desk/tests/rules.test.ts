@@ -8,6 +8,8 @@ describe("proof", () => {
   test("finds a quote even when the PDF adds spaces, and fixes a wrong slide number", () => {
     expect(slideOf("40 paying customers", 1, ["Steam", "We have  4 0 paying\ncustomers"])).toBe(2);
     expect(slideOf("50 paying customers", 2, d.slides)).toBe(0);
+    // Some fonts draw a minus sign with a private character that the AI can't copy.
+    expect(slideOf("EBITDA 3.6", 1, ["EBITDA \ue09e 3.6"])).toBe(1);
   });
   test("accepts a figure quoted with its label on the next line, but not one joined to another figure's label", () => {
     const slide = ["94%\nof the heat comes out as steam\n14 hours\nof steam from one charge"];
