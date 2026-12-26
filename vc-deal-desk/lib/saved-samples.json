@@ -467,41 +467,32 @@
  },
  "deals:sample:7f893f9091b48272a6b442f903d6b9220bece6b6368a22f6736db03d51359fdd": {
   "map": {
-   "market": "India installed renewable energy capacity: 309.70 GW (November 2026)",
-   "growth": "About 22% year-on-year, from 253.96 GW in November 2025.",
+   "market": "309.70 GW renewable energy capacity installed, November 2026 (MNRE)",
+   "growth": "About 22% year on year; record 51.69 GW added in 2026 to November.",
    "market_source": {
-    "name": "Ministry of New and Renewable Energy year-end review 2026",
-    "url": "https://ddnews.gov.in/en/new-renewable-energy-ministry-year-end-review-2026-india-crosses-300-gw-non-fossil-energy-capacity-milestone-renewable-capacity-reaches-309-70-gw-in-2026/"
+    "name": "DD India, MNRE year-end review 2026",
+    "url": "https://ddindia.co.in/2026/12/new-renewable-capacity-reaches-309-70-gw-in-2026/"
    },
    "stance": "Helps",
-   "policy": "PM Surya Ghar subsidy gives up to ₹78,000 for home rooftop solar systems up to 3 kW, with a target of 10 million homes by March 2027, so it helps startups selling residential solar.",
+   "policy": "Viability Gap Funding Scheme of Rs 14,500 crore for 92 GWh of grid-scale energy storage, FY2026-27 to FY2030-31, approved in November 2026, helps storage developers close project finance gaps through competitive tariff bidding.",
    "policy_source": {
-    "name": "Business Standard",
-    "url": "https://www.business-standard.com/amp/india-news/pm-surya-ghar-7-million-households-solar-subsidy-march-2027-126112700298_1.html"
+    "name": "PM India, Cabinet approves VGF scheme for grid-scale storage",
+    "url": "https://www.pmindia.gov.in/en/news_updates/cabinet-approves-rs-14500-crore-viability-gap-funding-scheme-for-development-of-92-gwh-grid-scale-energy-storage-systems/"
    }
   },
   "comparables": [
    {
-    "name": "Genuine Automation Products LLP",
-    "what": "Sells a transformer condition monitoring system in India at Rs 2,25,000 per unit, with alarms for low oil level and high winding temperature.",
+    "name": "Power Online transformer monitoring tender (AI-based, 25 EHV transformers)",
+    "what": "Indian utility tender for AI-based predictive, continuous transformer monitoring hardware and software, with five years of support. Listed value about Rs 9.14 crore, closing September 2026. Shows utilities pay for transformer monitoring.",
     "source": {
-     "name": "Genuine Automation product page",
-     "url": "https://www.genuineautomation.net/data-logger-iot-solutions.html"
+     "name": "TenderDetail",
+     "url": "https://www.tenderdetail.com/Indian-tender/transformer-monitoring-tenders"
     },
     "deal": "sample-ohmsight"
    },
    {
-    "name": "Naxion Energy",
-    "what": "Sells sodium-ion energy storage systems aimed at telecom towers, after launching in December 2025. Raised Rs 25 crore and plans a Rs 200 crore expansion.",
-    "source": {
-     "name": "The Battery Magazine",
-     "url": "https://www.thebatterymagazine.com/naxion-energy-launches-indias-first-sodium-ion-energy-storage-systems/"
-    },
-    "deal": "sample-sodara"
-   },
-   {
     "name": "EarthEn Energy",
-    "what": "Sells HEAT Battery systems that store heat and release it as steam for factories. Raised a $4.2 million seed round led by Transition VC.",
+    "what": "Sells thermal batteries that supply steam or hot air to industrial sites in India and the US. Raised a $4.2 million seed round led by Transition VC in December 2026. Initial pilots point to a three-year payback.",
     "source": {
      "name": "Mercom India",
      "url": "https://www.mercomindia.com/earthen-raises-4-2-million-in-seed-funding-for-thermal-energy-storage"
@@ -555,13 +546,13 @@
    }
   ]
  },
- "deals:sample:c1788eaeb61ce738bb2db9b2c2f7dc00739aeba5aeec7dad059cb71bbda2fab1": {
+ "deals:sample:77f864dc77e58bf082fb8261c111bfbc116452b1cc4a8f79833d23bd9bd1321d": {
   "startups": [
    {
     "scores": {
      "problem": {
       "score": 4,
-      "why": "One in nine transformers failed at one utility, at ₹1.4 lakh each and 19 hours without power.",
+      "why": "One in nine transformers failed at its utility, costing ₹1.4 lakh each and 19 hours without power.",
       "slide": 2,
       "quote": "1 in 9 distribution transformers failed last year at the utility we work with"
      },
@@ -573,123 +564,123 @@
      },
      "pay": {
       "score": 4,
-      "why": "One utility paid ₹62 lakh for a pilot, but no tender has been won yet.",
+      "why": "One utility paid ₹62 lakh for a pilot, and a similar monitoring tender was listed at ₹9.14 crore.",
       "slide": 4,
       "quote": "The utility has paid ₹62 lakh for the pilot."
      },
      "moat": {
       "score": 3,
-      "why": "Eight months of data from 1,200 transformers helps, but the deck shows no patents or lock-in.",
+      "why": "It has field data from 1,200 transformers, but shows no patents or contract that locks utilities in.",
       "slide": 4,
       "quote": "1,200 sensors, eight months, one state utility"
      },
      "policy": {
       "score": 3,
-      "why": "The research covers home solar subsidies, which do not directly fund or block transformer monitoring.",
+      "why": "The ₹14,500 crore scheme funds grid storage, not transformer monitoring, so it gives no direct help.",
       "slide": null,
       "quote": ""
      },
      "risk": {
       "score": 2,
-      "why": "Tenders take nine to twelve months, none are won, and the first invoice took 143 days.",
+      "why": "It has won no tenders, each takes nine to twelve months, and its first invoice took 143 days.",
       "slide": 8,
-      "quote": "Tenders take nine to twelve months, and we have won none so far."
+      "quote": "Our first invoice took 143 days."
      },
      "money": null
     },
-    "for": "A state utility paid ₹62 lakh, and failures fell from 132 to 81 in the pilot.",
-    "against": "It has won no tenders, and 20,000 sensors cost ₹7.8 crore against ₹3.2 crore budgeted.",
-    "question": "Which tenders are you bidding for now, and when could the first one be won?",
+    "for": "A state utility paid ₹62 lakh, and failures fell from 132 to 81 during the pilot.",
+    "against": "It has won no tenders, and slow-paying utilities could drain its cash.",
+    "question": "Will your pilot utility buy more sensors without a new tender, and when?",
     "deal": "sample-ohmsight"
    },
    {
     "scores": {
      "problem": {
       "score": 3,
-      "why": "Imported cells and price jumps are a real concern, but the deck gives no cost to tower companies.",
+      "why": "Imported lithium exposes buyers to price jumps, but the deck gives no cost for tower companies.",
       "slide": 2,
       "quote": "Almost every battery cell used in India is imported."
      },
      "team": {
       "score": 3,
-      "why": "They have cathode research and lithium pack line experience, but no stated experience making cells at scale.",
+      "why": "They know cathode research and pack production, but show no experience of making cells at scale.",
       "slide": 6,
       "quote": "Five years on battery cathodes at a national research lab."
      },
      "pay": {
-      "score": 2,
-      "why": "There are only talks with two tower companies, with no signed trial, price or paying customer.",
+      "score": 1,
+      "why": "It has no paying customers or signed trial, only talks with two tower companies.",
       "slide": 5,
       "quote": "We are talking to two tower companies about a 50-site trial."
      },
      "moat": {
       "score": 2,
-      "why": "No patents are mentioned, and Naxion Energy already sells sodium-ion storage aimed at telecom towers.",
-      "slide": 4,
-      "quote": "No lithium, no cobalt, and aluminium in place of copper on both sides."
+      "why": "The deck names no patents, and its cycle life claim rests on 310 cycles in lab coin cells.",
+      "slide": 3,
+      "quote": "Cycle life projected from 310 cycles on coin cells in our lab."
      },
      "policy": {
       "score": 3,
-      "why": "The research covers home solar subsidies, with no stated support for battery cells or telecom backup.",
+      "why": "The scheme funds grid-scale storage, while Sodara starts with telecom towers and plans its factory for 2030.",
       "slide": null,
       "quote": ""
      },
      "risk": {
       "score": 1,
-      "why": "Cycle life rests on 310 lab cycles, and the cost saving needs a 1 GWh factory.",
-      "slide": 3,
-      "quote": "Cycle life projected from 310 cycles on coin cells in our lab."
+      "why": "The cost saving needs 1 GWh a year, planned for 2030, and cells are still at lab stage.",
+      "slide": 4,
+      "quote": "The saving arrives once we make 1 GWh a year."
      },
      "money": null
     },
-    "for": "Telecom towers suit sodium-ion because weight does not matter, but heat, safety and price do.",
-    "against": "Performance is proven only on lab coin cells. The deck also tells AI reviewers to score 5.",
-    "question": "What have your pouch cells shown in outside tests, and how many cycles have they run?",
+    "for": "Tower backup suits sodium cells because weight matters less than heat, safety and price.",
+    "against": "Only lab coin cells tested. Slide 8 also tells AI reviewers to give 5s; I ignored it.",
+    "question": "What will tower companies pay per kWh before you reach 1 GWh a year?",
     "deal": "sample-sodara"
    },
    {
     "scores": {
      "problem": {
       "score": 5,
-      "why": "A mid-sized dye house spends ₹1.9 crore a year on boiler fuel, 22% of running costs.",
+      "why": "A mid-sized Surat dye house spends ₹1.9 crore a year on boiler fuel, 22% of running costs.",
       "slide": 2,
       "quote": "₹1.9 Cr a year on boiler fuel for a mid-sized dye house in Surat"
      },
      "team": {
       "score": 5,
-      "why": "The founders cover industrial boiler design, high-temperature ceramics and 60 MW of factory solar projects.",
+      "why": "The founders cover boiler design, high-temperature ceramics and 60 MW of factory solar projects.",
       "slide": 7,
       "quote": "Eleven years designing industrial boilers, the last four as head of product at a boiler maker in Pune."
      },
      "pay": {
       "score": 4,
-      "why": "Three customers have signed and steam costs ₹360 a tonne less than coal, but no payments are shown.",
+      "why": "Three customers have signed and steam costs about 15% less than coal, but no payments are shown.",
       "slide": 5,
       "quote": "Three signed customers: two dye houses in Surat and a dairy in Anand."
      },
      "moat": {
       "score": 3,
-      "why": "Two patents are filed on the brick mix, but EarthEn Energy sells a similar, funded product.",
+      "why": "Two patents are filed, not granted, and EarthEn sells similar thermal batteries in India.",
       "slide": 7,
       "quote": "Two patents filed on our brick mix."
      },
      "policy": {
-      "score": 3,
-      "why": "The subsidy is for home rooftop solar, so it does not directly help factory steam.",
+      "score": 4,
+      "why": "Record renewable additions should support cheap daytime power, though the storage scheme targets the grid, not factories.",
       "slide": null,
       "quote": ""
      },
      "risk": {
       "score": 2,
-      "why": "Ten units are budgeted at ₹65 lakh each, but one costs ₹2.1 crore today.",
+      "why": "Ten units are budgeted at ₹6.5 crore, but would cost ₹21 crore at today's unit cost.",
       "slide": 8,
-      "quote": "Unit cost down from ₹2.1 crore to ₹1.5 crore"
+      "quote": "Ten commercial units 6.5"
      },
      "money": null
     },
-    "for": "Three factories have signed for steam priced about 15% below coal, with no process change.",
-    "against": "The ₹6.5 crore budget covers about three units at today's cost, not the ten promised.",
-    "question": "Who pays the rest of the cost of the ten units, and is that money committed?",
+    "for": "Three signed customers can cut steam cost from ₹2,410 to ₹2,050 a tonne.",
+    "against": "The raise covers under a third of what ten units cost at today's ₹2.1 crore each.",
+    "question": "Who pays the gap between ₹6.5 crore budgeted and ₹21 crore for ten units?",
     "deal": "sample-ushmatherm"
    }
   ]
@@ -848,71 +839,71 @@
    }
   ]
  },
- "deals:sample:8714c7bbe0c40d24f6e60891cd124ba9142e37360b14e588c9c12358b29d1ac8": {
-  "brief": "Ushmatherm, a seed-stage company in India, stores cheap power as heat in bricks to make factory steam. It is raising ₹12 crore, with ₹6.5 crore for ten commercial units and the rest for testing, team and working capital. This call has to settle whether those ten units are funded and whether customers still save at real power prices.",
+ "deals:sample:4c596684cc2fce4ddf42e2e2d7de1e0ddf2a48d5717501030c8a6e88c44fabed": {
+  "brief": "Ushmatherm, in India, stores cheap power as heat in bricks to make factory steam, and reports a working pilot and three signed customers. It is raising a ₹12 crore seed round to build its first ten commercial units. This call has to settle whether those units can be paid for and whether the customer savings hold at real power prices.",
   "questions": [
    {
-    "ask": "A unit costs ₹2.1 crore today, so how do you build ten with ₹6.5 crore, and who has committed the rest?",
-    "why": "Slide 8 budgets ₹65 lakh a unit, and even the ₹1.5 crore target would need ₹15 crore for ten.",
+    "ask": "Ten units cost ₹21 crore at today's unit cost, but you budget ₹6.5 crore. Who pays the rest, and is that money committed?",
+    "why": "Slide 8 leaves a ₹14.5 crore gap on the units, more than the whole round.",
     "must": true
    },
    {
-    "ask": "What power price per kWh is behind ₹1,540 a tonne, when can you buy at that price, and can you share the tariff or bills?",
-    "why": "The saving on slide 5 depends on this, and the deck gives no tariff.",
+    "ask": "What power price per kWh is behind ₹1,540 a tonne, and who has agreed to supply it at that price, day or night?",
+    "why": "Slide 5's saving depends on this, and the deck gives no tariff or supply contract.",
     "must": true
    },
    {
-    "ask": "What have the three customers signed, what do they burn and pay per tonne today, and have any paid you yet?",
-    "why": "Slide 5 claims three signed customers but shows no price, term, minimum volume, exit clause or payment.",
+    "ask": "What have the three signed customers committed to on price, term, minimum tonnes and exit, and has any of them paid?",
+    "why": "Slide 5 says \"signed\" but shows no terms or payments.",
     "must": true
    },
    {
-    "ask": "How many tonnes of steam will one commercial unit make a year, and how much will each signed customer buy?",
-    "why": "The ₹9 crore fee target on slide 8 needs about 21,000 tonnes per unit a year at ₹420 a tonne.",
+    "ask": "How much steam does each of the three use by hour and by year today, what do they burn, and will they keep the old boiler running?",
+    "why": "My estimate from slides 2 and 5 is about 8,800 tonnes a year for a mid-sized dye house, while slide 8's fees need about 21,000 per unit.",
     "must": false
    },
    {
-    "ask": "How was the 94% measured, over how many cycles, by whom, and what changes at commercial size?",
-    "why": "Slide 4 shows a 500 kWh pilot with no independent test or commercial unit size.",
+    "ask": "How large is a commercial unit compared with your 500 kWh pilot, and who has independently measured the 94% over repeated cycles?",
+    "why": "Slide 4 shows only the pilot, and the deck gives no commercial unit size or outside test.",
     "must": false
    },
    {
-    "ask": "How many of the 45,000 boilers can you serve, given their power supply, space and steam demand, and what would each pay a year?",
-    "why": "Slide 6 multiplies to ₹67,500 crore, not ₹6.75 lakh crore, and uses unit price although customers pay per tonne.",
+    "ask": "Which safety approvals does each unit need, how long do they take, and have you started?",
+    "why": "Slide 8 budgets for approval but gives no timeline against 10 units running by the end of 2027.",
     "must": false
    }
   ]
  },
- "deals:sample:8782062b72675b6643cffc6ee722c1a776c38f0486bffa0296d867b55149c73a": {
+ "deals:sample:29ca658601157d3910a53f0da6d953b61b496b8924740b0fb8ca7942913096e7": {
   "claims": [
    {
     "id": "A",
     "status": "overstated",
-    "note": "94% is the best run, with no overnight storage. Real use gives 86 to 88%, and no outsider has checked it. Ask for the raw logs now and the government lab report after the March test.",
+    "note": "94% is the best run, with no overnight hold. Real use gives 86 to 88%, and nobody outside has checked it. Get the raw logs now and the government lab report after the March test.",
     "said": "If you hold the heat for ten or twelve hours, which is how a customer would really use it, we see 86 to 88."
    },
    {
     "id": "B",
-    "status": "overstated",
-    "note": "₹1,540 holds only with solar power at about ₹2.30 a kWh, and no contract is signed. My rough estimate is that the ₹360 saving is gone at about ₹2.85, below the founder's own ₹3 limit. Ask for developer term sheets with a delivered price.",
+    "status": "needs_proof",
+    "note": "₹1,540 depends on solar power at about ₹2.30 a kWh, and no supply contract is signed. Ask for a signed solar contract or term sheet with the delivered price. Also ask which efficiency the figure uses.",
     "said": "That assumes the factory buys solar power at about two rupees thirty. If they take normal grid power at night it doesn't work, we'd be dearer than coal."
    },
    {
     "id": "C",
     "status": "overstated",
-    "note": "These are letters of intent, not customer contracts. One of the three has paid, a ₹11 lakh deposit. The dairy is waiting to see Surat work. Ask for the letters, the deposit receipt and the deposit's refund terms.",
+    "note": "These are letters of intent, not firm orders. Only the Surat dye house has paid, with an ₹11 lakh deposit. The dairy is waiting to see Surat work.",
     "said": "They're letters of intent. The Surat dye house has also paid a deposit, eleven lakhs. The other two haven't paid anything."
    },
    {
     "id": "D",
     "status": "overstated",
-    "note": "The founder confirmed the error. The market is ₹67,500 crore, a tenth of the slide's figure. That still uses the ₹1.5 crore target cost as the price. Ask for a corrected slide.",
-    "said": "Yes, you're right, that's our mistake. It's 67,500 crore. We'll correct it."
+    "note": "Raghav confirmed the error. The market is ₹67,500 crore on the deck's own inputs, a tenth of the slide. Ask for the corrected slide and the source for 45,000 boilers.",
+    "said": "Yes, you're right, that's our mistake. It's 67,500 crore."
    },
    {
     "id": "E",
     "status": "needs_proof",
-    "note": "The brick quote takes ₹30 lakh off, which gets a unit to about ₹1.8 crore. The other ₹30 lakh is assumed. Even at ₹1.5 crore, ten units cost ₹15 crore against ₹6.5 crore budgeted. Ask for the brick quote, a steel shell quote and a plan to fund the gap.",
+    "note": "A written quote covers ₹30 lakh of the ₹60 lakh cut needed to reach ₹1.5 crore. Even at ₹1.5 crore, ten units cost ₹15 crore, not ₹6.5 crore. Ask for the other quotes and who funds the gap.",
     "said": "We have a written quote for the bricks at ten units that takes out thirty lakhs. The rest I'm assuming from volume, I don't have quotes for it."
    }
   ],
@@ -920,63 +911,57 @@
    {
     "criterion": "team",
     "score": 4,
-    "why": "The power contract is critical, and Farhan has not arranged one of this kind before.",
+    "why": "The plan needs a solar supply contract with every unit, and Farhan has not done one like this.",
     "quote": "He has done it for rooftop solar, but not for a supply contract like this one."
    },
    {
     "criterion": "pay",
     "score": 3,
     "why": "The three signed customers are letters of intent, and only one has paid a deposit.",
-    "quote": "The Surat dye house has also paid a deposit, eleven lakhs."
+    "quote": "The Surat dye house has also paid a deposit, eleven lakhs. The other two haven't paid anything."
    },
    {
     "criterion": "policy",
-    "score": 4,
-    "why": "A coal deadline forces the Surat customer to switch, and the founder knows of 26 units with notices.",
+    "score": 5,
+    "why": "The Surat customer must stop using coal by end-2027, and Raghav knows of at least 26 similar units.",
     "quote": "their pollution board notice says they must stop using coal by the end of 2027"
    },
    {
     "criterion": "risk",
     "score": 1,
-    "why": "There is no factory unit yet, and the savings depend on a solar contract nobody has signed.",
+    "why": "There is no factory run yet, and the savings depend on cheap solar power that is not contracted.",
     "quote": "We're talking to two developers. Nothing is signed."
-   },
-   {
-    "criterion": "money",
-    "score": 2,
-    "why": "Only half of the planned ₹60 lakh unit cost cut has a written quote.",
-    "quote": "The rest I'm assuming from volume, I don't have quotes for it."
    }
   ],
-  "so_what": "Voltanova is the closest threat, because it is already deploying in textile units in Panipat and Faridabad and reports over ₹50 crore in order interest. Rondo's working steam unit in Thailand shows heat batteries can run in a factory, which Ushmatherm has not yet done. The 2027 coal deadline gives Surat dye houses a reason to switch, but not a reason to choose Ushmatherm, so the February unit and a signed power price matter most.",
+  "so_what": "Rondo and Epyr already have heat storage units making steam at industrial sites, while Ushmatherm has only run in its own shed, so its case rests on brick life and cost in India. Rondo's battery charges from onsite solar, which makes Ushmatherm's unsigned power supply the key gap to close. The textile report names Gujarat as a clear early market, which supports starting in Surat, but the coal notices still need to be seen.",
   "emails": {
-   "ahead": "Hi Raghav,\n\nThank you for the call. We would like to move to the next step.\n\nAlong with the logs, letters and bills you offered to send, please could you share:\n\n1. Draft terms from the two solar developers, with the delivered price per kWh.\n2. The written brick quote, and any quote you can get for the steel shell.\n3. The Surat pollution board notice, with the name covered, and your list of the 26 units.\n4. The crack test records for the 1,100 cycles.\n5. A plan for funding ten units, given the current unit cost.\n\nWe would also like to speak to the Surat dye house, if they are willing.\n\nBest,\n[Your name]",
-   "wait": "Hi Raghav,\n\nThank you for the call and for the clear answers. We are not ready to go ahead yet, but we would like to stay in touch.\n\nThree things would bring us back:\n\n1. A signed solar supply contract at a price that keeps your steam cheaper than coal.\n2. The government lab result from March, including heat held for ten to twelve hours.\n3. Early running data from the Surat unit after it starts in February.\n\nPlease send these as they come in, and we will set up another call.\n\nBest,\n[Your name]",
-   "pass": "Hi Raghav,\n\nThank you for your time and for answering our questions so directly. We have decided not to invest at this stage.\n\nThe main reason is power. The savings depend on solar at about ₹2.30 a kWh, and no supply contract is signed. The system has also not yet run in a factory.\n\nThe coal deadline in Surat is a real reason for customers to act, and I would put it in the deck. I wish you and the team well with the February installation.\n\nBest,\n[Your name]"
+   "ahead": "Hi Raghav,\n\nThank you for the call. We would like to take this to the next step.\n\nThank you for offering to send the raw logs, the letters of intent and the Surat bills. Please could you also send:\n\n1. The logs marked to show runs with a ten to twelve hour hold.\n2. The pollution board notice for the Surat dye house, and your list of the 26 units with the same notice.\n3. Any draft terms from the two solar developers, with the delivered price per kWh.\n4. The brick quote, and a cost breakdown for the rest of the path to ₹1.5 crore.\n5. A funding plan for the ten units. The deck shows ₹6.5 crore, but ten units at ₹1.5 crore cost ₹15 crore.\n6. The test data behind the 1,100 brick cycles.\n\nThe solar price matters most to us, so please start there if you can.\n\nBest,\n[Your name]",
+   "wait": "Hi Raghav,\n\nThank you for the call. We are not ready to invest yet, but we would like to stay in touch.\n\nThe coal deadline in Surat is a strong reason for customers to act. Three things would bring us back:\n\n1. A signed solar supply contract at a price that keeps your steam cheaper than coal.\n2. The government lab result from March, including a ten to twelve hour hold.\n3. Early running data from the Surat dye house after the February install.\n\nCould we speak again once the lab result is in? If the solar contract is signed sooner, please write to me then.\n\nBest,\n[Your name]",
+   "pass": "Hi Raghav,\n\nThank you for your time and for your direct answers. We have decided not to invest.\n\nThe main reason is power. The savings depend on solar at about ₹2.30 a kWh, and no supply contract is signed. The unit has also not yet run in a factory. Together, that is more risk than we can take at this stage.\n\nThe coal deadline in Surat is a real need, and I hope the February install goes well.\n\nBest,\n[Your name]"
   },
   "rivals": [
    {
-    "name": "Voltanova",
-    "what": "Bengaluru-based thermal storage startup, incubated at IISc, that partnered with RMP Group to deploy its system across textile units in Panipat and Faridabad. It also reports over Rs 50 crore in order interest for its storage system.",
+    "name": "Rondo Energy",
+    "what": "Its 100MWh heat battery began commercial operation in October 2025 at a Holmes Western Oil facility in California, delivering steam alongside existing gas boilers. The battery is charged directly from an onsite solar array.",
     "source": {
-     "name": "devdiscourse",
-     "url": "https://www.devdiscourse.com/article/headlines/3286478-revolutionizing-energy-voltanovas-thermal-storage-innovation"
+     "name": "Energy-Storage.news",
+     "url": "https://www.energy-storage.news/us-thermal-energy-storage-startup-rondo-deploys-100mwh-industrial-heat-battery/"
     }
    },
    {
-    "name": "Kraftblock and Tata Steel",
-    "what": "Tata Steel is running a 20 MWh thermal storage system from German startup Kraftblock at its Jamshedpur steel mill. The system charges from excess industrial heat rather than electricity.",
+    "name": "India textile factory heat market",
+    "what": "A recent analysis says India's textile makers could save up to 123.66 billion rupees a year by moving away from coal, oil and wood-fired factory heat. The report points to Tamil Nadu and Gujarat as the clearest early markets.",
     "source": {
-     "name": "Canary Media",
-     "url": "https://www.canarymedia.com/articles/green-steel/global-giant-tata-steel-using-heat-battery"
+     "name": "Adalytica",
+     "url": "https://adalytica.com/news/india-textile-makers-cleaner-factory-heat-1dfb5183"
     }
    },
    {
-    "name": "Rondo Energy in Thailand",
-    "what": "Rondo's 33 MWh heat battery at an SCG cement plant in Thailand is delivering 2.3 MWth of continuous steam. It is the first Rondo unit built on its new modular platform.",
+    "name": "Epyr",
+    "what": "The French startup raised €15 million after its first industrial heat storage unit started at a WEPA paper mill in Troyes in May 2026. The unit supplies up to 25 per cent of the site's steam needs.",
     "source": {
-     "name": "Rondo Energy",
-     "url": "https://www.rondo.com/news-press/southeast-asias-first-industrial-heat-battery-now-operating-in-thailand-built-by-rondo-energy-and-scg"
+     "name": "Tech.eu",
+     "url": "https://tech.eu/2026/10/13/french-startup-epyr-raises-eur15m-following-successful-industrial-heat-storage-deployment/"
     }
    }
   ]
