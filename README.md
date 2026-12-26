@@ -1,16 +1,32 @@
 # AI-Projects
 
-Small AI products you can open and play with, mostly around money and everyday decisions.
+Small AI products you can open and play with, mostly around money, investing and everyday decisions. The newest is [Deal desk](#deal-desk), which takes on the busywork in a VC associate's day.
 
 I build them all the same way. First I map how the job is done today. Then I look for where it breaks, pick the gap that matters most, and build a small version (an MVP) around that.
 
 | Project | The question behind it | |
 |---|---|---|
+| [Deal desk](#deal-desk) | Which founder should a VC meet first? | [Try it](https://ai-projects-rwch.vercel.app/) |
 | [Behavioural robo-advisor](#behavioural-robo-advisor) | How do people really behave with risk? | [Try it](https://roboadvisor-eight.vercel.app/) |
 | [Real or AI-made photos?](#real-or-ai-made-photos) | How much real data does an AI need? | [Try it](https://ai-projects-course-demos.vercel.app/ships) |
 | [Loan decisions](#loan-decisions) | Which mistakes should a bank make? | [Try it](https://ai-projects-course-demos.vercel.app/loans) |
-| [Deal desk](#deal-desk) | Which founder should a VC meet first? | [Try it](https://ai-projects-rwch.vercel.app/) |
 | [Payment reconciliation agent](#payment-reconciliation-agent) | Where did the missing money go? | [Try it](https://ai-projects-sand-two.vercel.app/) |
+
+## Deal desk
+
+**How it works today.** A VC associate gets decks all day. They copy each one into a CRM, look up the market, pick who to meet, write the invite, prepare questions, and afterwards check what the founder said against the deck.
+
+**Where it breaks.** Most of the day goes on copying and looking things up. Decks from different industries get ranked against each other, and a claim on a slide can end up in a memo without anyone checking it.
+
+**What I built.** A tool you can use with your own decks. Upload a few PDFs and it reads each one, researches the industry, and scores startups only against others like them. It suggests three to meet first, points out who has waited longest, drafts the invite, and puts the questions into your calendar reminders. Add the call transcript, and it shows where the deck and the founder disagree.
+
+**Where AI fits.** Five AI agents read, search and write. Code checks the quotes against the deck, does the sums and the ranking, and learns what you care about from who you invite. You judge the founders, and you press send.
+
+[![Deal desk suggesting three startups to meet first, from six sample decks](vc-deal-desk/docs/deals.jpg)](https://ai-projects-rwch.vercel.app/)
+
+**[Try it](https://ai-projects-rwch.vercel.app/)** · [Read more](vc-deal-desk)
+
+No deck to hand? It comes with six samples and one sample call. The companies in them are made up.
 
 ## Behavioural robo-advisor
 
@@ -61,18 +77,6 @@ Photos: [Ships in Satellite Imagery](https://www.kaggle.com/datasets/rhammell/sh
 [![Changing the cut-off and the cost of a bad loan](course-demos/docs/loans.gif)](https://ai-projects-course-demos.vercel.app/loans)
 
 **[Try it](https://ai-projects-course-demos.vercel.app/loans)** · [Read more](course-demos)
-
-## Deal desk
-
-**How it works today.** A VC associate gets decks all day. They copy each one into a CRM, look up the market, pick who to meet, write the invite, prepare questions, and afterwards check what the founder said against the deck.
-
-**Where it breaks.** Most of the day goes on copying and looking things up. Decks from different industries get ranked against each other, and a claim on a slide can end up in a memo without anyone checking it.
-
-**What I built.** A tool you can use with your own decks. Upload a few PDFs and it reads each one, researches the industry, and scores startups only against others like them. It suggests three to meet first, drafts the invite, and puts the questions into your calendar reminders. Add the call transcript, and it shows where the deck and the founder disagree.
-
-**Where AI fits.** Five AI agents read, search and write. Code checks that every quote is really in the deck, does the sums and the ranking, and learns what you care about from who you invite. You judge the founders, and you press send.
-
-**[Try it](https://ai-projects-rwch.vercel.app/)** · [Read more](vc-deal-desk)
 
 ## Payment reconciliation agent
 
